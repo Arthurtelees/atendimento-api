@@ -1,0 +1,30 @@
+package com.atendimento.validation;
+
+import java.math.BigDecimal;
+
+import com.atendimento.domain.Priority;
+import com.atendimento.dto.ConfirmationRequest;
+
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+
+public class HighPriorityMinimumValueValidator
+        implements ConstraintValidator<HighPriorityMinimumValue, ConfirmationRequest> {
+
+    public static final BigDecimal HIGH_PRIORITY_MINIMUM = new BigDecimal("100");
+
+    @Override
+    public boolean isValid(ConfirmationRequest value, ConstraintValidatorContext context) {
+        if (value == null || value.priority() != Priority.HIGH || value.estimatedValue() == null) {
+            return true; // ausência é reportada pelo @NotNull
+        }
+        if (value.estimatedValue().compareTo(HIGH_PRIORITY_MINIMUM) >= 0) {
+            return true;
+        }
+        context.disableDefaultConstraintViolation();
+        context.buildConstraintViolationWithTemplate(context.getDefaultConstraintMessageTemplate())
+                .addPropertyNode("estimatedValue")
+                .addConstraintViolation();
+        return false;
+    }
+}

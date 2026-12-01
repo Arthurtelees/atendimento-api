@@ -9,7 +9,7 @@ RUN mvn -B --no-transfer-progress package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
-COPY --from=build /workspace/target/solicitacoes-api-*.jar app.jar
+COPY --from=build /workspace/target/atendimento-api-*.jar app.jar
 USER app
 EXPOSE 8080
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75"

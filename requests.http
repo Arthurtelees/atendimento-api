@@ -10,14 +10,14 @@
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{ "email": "admin@desafio.com", "password": "Admin@12345" }
+{ "email": "admin@atendimento.com", "password": "Admin@12345" }
 
 ### Cria ANALYST que cobre SP e RJ
 POST {{baseUrl}}/admin/users
 Authorization: Bearer {{admin.response.body.accessToken}}
 Content-Type: application/json
 
-{ "name": "Ana Analista", "email": "ana@desafio.com", "password": "Senha123",
+{ "name": "Ana Analista", "email": "ana@atendimento.com", "password": "Senha123",
   "role": "ANALYST", "coverageUfs": ["SP", "RJ"] }
 
 ### Cria ANALYST que cobre só MG
@@ -25,7 +25,7 @@ POST {{baseUrl}}/admin/users
 Authorization: Bearer {{admin.response.body.accessToken}}
 Content-Type: application/json
 
-{ "name": "Marcos Analista", "email": "marcos@desafio.com", "password": "Senha123",
+{ "name": "Marcos Analista", "email": "marcos@atendimento.com", "password": "Senha123",
   "role": "ANALYST", "coverageUfs": ["MG"] }
 
 ### ===== 2. CLIENT: cadastro e login =====
@@ -122,14 +122,14 @@ Authorization: Bearer {{client.response.body.accessToken}}
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{ "email": "ana@desafio.com", "password": "Senha123" }
+{ "email": "ana@atendimento.com", "password": "Senha123" }
 
 ###
 # @name marcos
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{ "email": "marcos@desafio.com", "password": "Senha123" }
+{ "email": "marcos@atendimento.com", "password": "Senha123" }
 
 ### Analista de MG tenta abrir solicitação de SP → 403
 GET {{baseUrl}}/analyst/solicitations/{{draft.response.body.id}}

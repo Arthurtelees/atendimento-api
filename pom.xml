@@ -11,10 +11,10 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.desafio</groupId>
-    <artifactId>solicitacoes-api</artifactId>
+    <groupId>com.atendimento</groupId>
+    <artifactId>atendimento-api</artifactId>
     <version>1.0.0</version>
-    <name>solicitacoes-api</name>
+    <name>atendimento-api</name>
     <description>API REST de Solicitações de Atendimento</description>
 
     <properties>

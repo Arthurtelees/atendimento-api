@@ -1,10 +1,10 @@
-name: solicitacoes
+name: atendimento
 
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: solicitacoes
+      POSTGRES_DB: atendimento
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
     ports:
@@ -12,7 +12,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d solicitacoes"]
+      test: ["CMD-SHELL", "pg_isready -U app -d atendimento"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -45,13 +45,13 @@ services:
       elasticsearch:
         condition: service_healthy
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/solicitacoes
+      DB_URL: jdbc:postgresql://postgres:5432/atendimento
       DB_USER: app
       DB_PASSWORD: app
       ES_URIS: http://elasticsearch:9200
       # valores de desenvolvimento; em produção viriam de um secret manager
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-troque-em-producao-0123456789abcdef}
-      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@desafio.com}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@atendimento.com}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-Admin@12345}
     ports:
       - "8080:8080"

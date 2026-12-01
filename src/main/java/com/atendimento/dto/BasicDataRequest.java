@@ -1,0 +1,35 @@
+package com.atendimento.dto;
+
+import com.atendimento.domain.ServiceType;
+import com.atendimento.domain.Solicitation;
+import com.atendimento.validation.Trim;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+public record BasicDataRequest(
+        @NotNull(message = "é obrigatório")
+        @Schema(example = "INSTALLATION")
+        ServiceType serviceType,
+
+        @NotBlank(message = "é obrigatório")
+        @Size(min = 3, max = 80, message = "deve ter entre 3 e 80 caracteres")
+        @Schema(example = "Instalação de ar-condicionado")
+        String title,
+
+        @NotBlank(message = "é obrigatória")
+        @Size(min = 20, max = 1000, message = "deve ter entre 20 e 1000 caracteres")
+        @Schema(example = "Instalar um split de 12000 BTUs na sala, com tubulação de 3 metros.")
+        String description) {
+
+    public BasicDataRequest {
+        title = Trim.of(title);
+        description = Trim.of(description);
+    }
+
+    public static BasicDataRequest from(Solicitation s) {
+        return new BasicDataRequest(s.getServiceType(), s.getTitle(), s.getDescription());
+    }
+}
