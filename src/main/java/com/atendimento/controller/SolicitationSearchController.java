@@ -46,7 +46,8 @@ public class SolicitationSearchController {
 
     @GetMapping("/search")
     @Operation(summary = "Busca no Elasticsearch com filtros e paginação",
-            description = "Para ANALYST, o filtro de UF é sempre limitado ao coverage, mesmo que outro state seja enviado.")
+            description = "Para ANALYST, o filtro de UF é sempre limitado ao coverage, "
+                    + "mesmo que outro state seja enviado.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Página de resultados (items, page, size, total)"),
             @ApiResponse(responseCode = "503", description = "Elasticsearch indisponível") })

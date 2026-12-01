@@ -8,7 +8,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-import com.atendimento.audit.AuditAction;
+import com.atendimento.domain.AuditAction;
 import com.atendimento.domain.AuditLog;
 
 import jakarta.persistence.criteria.Predicate;

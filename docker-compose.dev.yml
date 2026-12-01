@@ -1,0 +1,8 @@
+# Expõe o PostgreSQL e o Elasticsearch para rodar a aplicação fora do Docker (ver README)
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+  elasticsearch:
+    ports:
+      - "9200:9200"

@@ -4,12 +4,16 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+
+import com.atendimento.exception.ApiFieldError;
+import com.atendimento.exception.BusinessRuleException;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -78,14 +82,15 @@ public class User {
     public static User newStaff(String name, String email, String passwordHash, Role role, Set<Uf> coverage,
             Instant now) {
         if (role == Role.CLIENT) {
-            throw new IllegalArgumentException("CLIENT não é um perfil interno");
+            throw new BusinessRuleException("INVALID_ROLE", "CLIENT se cadastra via /auth/register.",
+                    List.of(ApiFieldError.of("role", "deve ser ANALYST ou ADMIN")));
         }
         return new User(name, email, passwordHash, role, coverage, now);
     }
 
     public void replaceCoverage(Set<Uf> ufs) {
         if (role != Role.ANALYST) {
-            throw new IllegalStateException("Apenas ANALYST possui coverage de UFs");
+            throw new BusinessRuleException("NOT_AN_ANALYST", "Apenas usuários ANALYST possuem coverage de UFs.");
         }
         replaceCoverageInternal(ufs);
     }
@@ -93,12 +98,21 @@ public class User {
     private void replaceCoverageInternal(Set<Uf> ufs) {
         Set<Uf> safe = ufs == null ? Set.of() : ufs;
         if (role == Role.ANALYST && safe.isEmpty()) {
-            throw new IllegalArgumentException("ANALYST deve cobrir ao menos uma UF");
+            throw new BusinessRuleException("COVERAGE_REQUIRED", "ANALYST precisa cobrir ao menos uma UF.",
+                    List.of(ApiFieldError.of("coverageUfs", "deve conter ao menos uma UF")));
         }
         coverageUfs.clear();
         if (role == Role.ANALYST) {
             coverageUfs.addAll(safe);
         }
+    }
+
+    public void activate() {
+        active = true;
+    }
+
+    public void deactivate() {
+        active = false;
     }
 
     public boolean covers(Uf uf) {

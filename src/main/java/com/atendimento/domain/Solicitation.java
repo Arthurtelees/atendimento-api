@@ -143,9 +143,13 @@ public class Solicitation {
         updatedAt = now;
     }
 
-    /** Pressupõe a validação completa feita pelo service. */
+    /** O service revalida cada campo antes; aqui a entidade garante que todas as etapas foram salvas. */
     public void submit(Instant now) {
         requireStatus(SolicitationStatus.DRAFT, "submeter");
+        if (currentStep != WizardStep.ALL_COMPLETED) {
+            throw new BusinessRuleException("SOLICITATION_INCOMPLETE",
+                    "Conclua todas as etapas antes de submeter (próxima etapa: %d).".formatted(currentStep));
+        }
         status = SolicitationStatus.SUBMITTED;
         currentStep = WizardStep.ALL_COMPLETED;
         submittedAt = now;

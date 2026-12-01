@@ -3,8 +3,6 @@ package com.atendimento.domain;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.atendimento.audit.AuditAction;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

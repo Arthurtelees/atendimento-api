@@ -3,7 +3,7 @@ package com.atendimento.dto;
 import java.time.Instant;
 import java.util.UUID;
 
-import com.atendimento.audit.AuditAction;
+import com.atendimento.domain.AuditAction;
 import com.atendimento.domain.AuditLog;
 import com.atendimento.domain.Role;
 

@@ -17,6 +17,8 @@ spring:
     enabled: true
   elasticsearch:
     uris: ${ES_URIS:http://localhost:9200}
+    connection-timeout: 2s
+    socket-timeout: 5s
   jackson:
     time-zone: UTC
     default-property-inclusion: non_null

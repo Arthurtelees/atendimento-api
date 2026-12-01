@@ -17,9 +17,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.support.TransactionOperations;
 
-import com.atendimento.client.CepClient;
 import com.atendimento.client.CepAddress;
+import com.atendimento.client.CepClient;
 import com.atendimento.domain.ServiceType;
 import com.atendimento.domain.Solicitation;
 import com.atendimento.domain.SolicitationChangedEvent;
@@ -41,7 +42,8 @@ class ClientSolicitationServiceTest {
     private final CepClient cepClient = mock(CepClient.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ClientSolicitationService service = new ClientSolicitationService(repository,
-            new SolicitationValidator(TestData.validator()), cepClient, TestData.CLOCK, events);
+            new SolicitationValidator(TestData.validator()), cepClient, TestData.CLOCK, events,
+            TransactionOperations.withoutTransaction());
 
     private static final CepAddress SE = new CepAddress("01001000", "Praça da Sé", "Sé", "São Paulo", Uf.SP);
 

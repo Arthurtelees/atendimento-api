@@ -1,10 +1,11 @@
-package com.atendimento.audit;
+package com.atendimento.domain;
 
 public enum AuditAction {
     AUTH_REGISTER("USER"),
     AUTH_LOGIN("USER"),
     USER_CREATE("USER"),
     USER_COVERAGE_UPDATE("USER"),
+    USER_STATUS_UPDATE("USER"),
     SOLICITATION_CREATE("SOLICITATION"),
     SOLICITATION_SUBMIT("SOLICITATION"),
     SOLICITATION_START_REVIEW("SOLICITATION"),

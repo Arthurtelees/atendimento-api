@@ -46,7 +46,8 @@ public class AdminSolicitationController {
     public PageResponse<SolicitationResponse> list(@RequestParam(required = false) SolicitationStatus status,
             @RequestParam(required = false) UUID clientId,
             @RequestParam(required = false) Uf state,
-            @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @ParameterObject
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return PageResponse.from(service.list(status, clientId, state, pageable), SolicitationResponse::from);
     }
 }

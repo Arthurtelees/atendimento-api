@@ -1,4 +1,4 @@
-package com.atendimento.service;
+package com.atendimento.audit;
 
 import java.util.UUID;
 
@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.atendimento.audit.AuditAction;
+import com.atendimento.domain.AuditAction;
 import com.atendimento.domain.AuditLog;
 import com.atendimento.repository.AuditLogRepository;
 

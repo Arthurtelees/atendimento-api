@@ -11,11 +11,11 @@ import org.junit.jupiter.api.Test;
 import com.atendimento.domain.Priority;
 import com.atendimento.domain.Uf;
 import com.atendimento.dto.SearchCriteria;
-import com.atendimento.service.ReviewerAccessPolicy.StateFilter;
 
 import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import co.elastic.clients.elasticsearch._types.query_dsl.TextQueryType;
 
 class SearchQueryBuilderTest {
 
@@ -27,21 +27,39 @@ class SearchQueryBuilderTest {
         BoolQuery bool = SearchQueryBuilder.build(EMPTY, UNRESTRICTED).bool();
 
         assertThat(bool.must()).isEmpty();
+        assertThat(bool.should()).isEmpty();
         assertThat(termsValues(bool, "status")).containsExactlyInAnyOrder("SUBMITTED", "IN_REVIEW", "APPROVED", "REJECTED");
     }
 
     @Test
-    void freeTextGoesToMustWithFuzzinessAndOtherCriteriaToFilter() {
-        var criteria = new SearchCriteria("instalacao", null, null, Priority.HIGH, null, null, null);
+    void freeTextMatchesWithinOneFieldWithFuzzinessOrAcrossFields() {
+        var criteria = new SearchCriteria("split sao paulo", null, null, Priority.HIGH, null, null, null);
 
         BoolQuery bool = SearchQueryBuilder.build(criteria, UNRESTRICTED).bool();
 
-        assertThat(bool.must()).singleElement().satisfies(q -> {
-            assertThat(q.multiMatch().query()).isEqualTo("instalacao");
-            assertThat(q.multiMatch().fuzziness()).isEqualTo("AUTO");
-            assertThat(q.multiMatch().fields()).contains("title^3");
+        BoolQuery text = bool.must().get(0).bool();
+        assertThat(text.minimumShouldMatch()).isEqualTo("1");
+        assertThat(text.should()).extracting(q -> q.multiMatch().type())
+                .containsExactly(TextQueryType.BestFields, TextQueryType.CrossFields);
+        assertThat(text.should().get(0).multiMatch().fuzziness()).isEqualTo("AUTO");
+        assertThat(text.should()).allSatisfy(q -> {
+            assertThat(q.multiMatch().query()).isEqualTo("split sao paulo");
+            assertThat(q.multiMatch().fields()).contains("title^3", "city^2");
         });
         assertThat(bool.filter()).anyMatch(q -> q.isTerm() && q.term().field().equals("priority"));
+    }
+
+    @Test
+    void exactTitlePhraseOnlyBoostsScore() {
+        var criteria = new SearchCriteria("ar condicionado", null, null, null, null, null, null);
+
+        BoolQuery bool = SearchQueryBuilder.build(criteria, UNRESTRICTED).bool();
+
+        assertThat(bool.should()).singleElement().satisfies(q -> {
+            assertThat(q.matchPhrase().field()).isEqualTo("title");
+            assertThat(q.matchPhrase().boost()).isEqualTo(2.0f);
+        });
+        assertThat(bool.minimumShouldMatch()).isNull();
     }
 
     @Test

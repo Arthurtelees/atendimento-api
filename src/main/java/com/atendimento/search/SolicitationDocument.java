@@ -1,5 +1,7 @@
 package com.atendimento.search;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -18,6 +20,7 @@ import com.atendimento.domain.ServiceType;
 import com.atendimento.domain.Solicitation;
 import com.atendimento.domain.SolicitationStatus;
 import com.atendimento.domain.Uf;
+import com.atendimento.dto.SolicitationSummary;
 
 /**
  * {@code priorityRank} existe porque a ordem alfabética de {@link Priority} não é a ordem de negócio.
@@ -75,7 +78,7 @@ public record SolicitationDocument(
                 a == null ? null : a.getCity(),
                 a == null ? null : a.getState(),
                 s.getPriority(),
-                s.getPriority() == null ? null : s.getPriority().ordinal(),
+                s.getPriority() == null ? null : s.getPriority().rank(),
                 s.getPreferredDate(),
                 s.getEstimatedValue() == null ? null : s.getEstimatedValue().doubleValue(),
                 s.getReviewerId() == null ? null : s.getReviewerId().toString(),
@@ -83,5 +86,11 @@ public record SolicitationDocument(
                 s.getUpdatedAt(),
                 s.getSubmittedAt(),
                 s.getDecidedAt());
+    }
+
+    public SolicitationSummary toSummary() {
+        return new SolicitationSummary(id, title, serviceType, status, priority, city, state, preferredDate,
+                estimatedValue == null ? null : BigDecimal.valueOf(estimatedValue).setScale(2, RoundingMode.HALF_UP),
+                createdAt, submittedAt);
     }
 }

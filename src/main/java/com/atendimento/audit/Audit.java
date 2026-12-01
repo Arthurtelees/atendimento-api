@@ -6,6 +6,8 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+import com.atendimento.domain.AuditAction;
+
 /**
  * Ação crítica registrada em {@code audit_logs}, com sucesso ou falha.
  * Expressões SpEL sobre os parâmetros ({@code #id}) e o retorno ({@code #result}, nulo em caso de falha).

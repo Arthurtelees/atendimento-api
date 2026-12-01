@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.atendimento.audit.Audit;
-import com.atendimento.audit.AuditAction;
+import com.atendimento.domain.AuditAction;
 import com.atendimento.domain.User;
 import com.atendimento.dto.LoginRequest;
 import com.atendimento.dto.TokenResponse;
@@ -30,7 +30,7 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
-    @Audit(action = AuditAction.AUTH_LOGIN, resourceId = "#result?.userId()", details = "#request.email()")
+    @Audit(action = AuditAction.AUTH_LOGIN, resourceId = "#result?.userId()")
     public TokenResponse login(LoginRequest request) {
         User user = users.findByEmail(User.normalizeEmail(request.email())).orElse(null);
         String hash = user != null ? user.getPasswordHash() : dummyHash;

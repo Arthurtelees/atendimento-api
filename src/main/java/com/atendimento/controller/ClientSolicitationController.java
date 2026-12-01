@@ -74,7 +74,8 @@ public class ClientSolicitationController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Etapa salva com endereço do ViaCEP"),
             @ApiResponse(responseCode = "409", description = "Solicitação não está em DRAFT"),
-            @ApiResponse(responseCode = "422", description = "CEP inexistente, CEP sem logradouro ou etapa 1 não concluída"),
+            @ApiResponse(responseCode = "422",
+                    description = "CEP inexistente, CEP sem logradouro ou etapa 1 não concluída"),
             @ApiResponse(responseCode = "503", description = "ViaCEP indisponível: etapa não concluída") })
     public SolicitationResponse saveAddress(@PathVariable UUID id, @RequestBody AddressRequest request) {
         return SolicitationResponse.from(service.saveAddress(clientId(), id, request));
@@ -95,7 +96,8 @@ public class ClientSolicitationController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Submetida (status SUBMITTED)"),
             @ApiResponse(responseCode = "409", description = "Solicitação não está em DRAFT"),
-            @ApiResponse(responseCode = "422", description = "Pendências: incompleteSteps + errors[] com step/field/message") })
+            @ApiResponse(responseCode = "422",
+                    description = "Pendências: incompleteSteps + errors[] com step/field/message") })
     public SolicitationResponse submit(@PathVariable UUID id) {
         return SolicitationResponse.from(service.submit(clientId(), id));
     }
@@ -109,7 +111,8 @@ public class ClientSolicitationController {
     @GetMapping
     @Operation(summary = "Lista as minhas solicitações")
     public PageResponse<SolicitationResponse> listMine(@RequestParam(required = false) SolicitationStatus status,
-            @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @ParameterObject
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return PageResponse.from(service.listMine(clientId(), status, pageable), SolicitationResponse::from);
     }
 

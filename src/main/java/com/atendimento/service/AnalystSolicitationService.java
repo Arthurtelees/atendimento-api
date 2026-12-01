@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.atendimento.audit.Audit;
-import com.atendimento.audit.AuditAction;
+import com.atendimento.domain.AuditAction;
 import com.atendimento.domain.Decision;
 import com.atendimento.domain.Solicitation;
 import com.atendimento.domain.SolicitationChangedEvent;

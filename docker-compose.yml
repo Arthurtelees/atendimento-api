@@ -7,8 +7,6 @@ services:
       POSTGRES_DB: atendimento
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -25,8 +23,8 @@ services:
       ES_JAVA_OPTS: "-Xms512m -Xmx512m"
       # o índice só nasce com o mapping da aplicação; nunca por escrita implícita
       action.auto_create_index: "-solicitations*,+*"
-    ports:
-      - "9200:9200"
+      # sem isso, com o disco do host acima de 90% o índice fica sem shard alocado e a indexação falha
+      cluster.routing.allocation.disk.threshold_enabled: "false"
     volumes:
       - esdata:/usr/share/elasticsearch/data
     healthcheck:
@@ -54,7 +52,7 @@ services:
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@atendimento.com}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-Admin@12345}
     ports:
-      - "8080:8080"
+      - "${APP_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP || exit 1"]
       interval: 10s

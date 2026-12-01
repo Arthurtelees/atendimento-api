@@ -14,6 +14,7 @@ import com.atendimento.domain.User;
 import com.atendimento.exception.ForbiddenException;
 import com.atendimento.exception.NotFoundException;
 import com.atendimento.repository.UserRepository;
+import com.atendimento.search.StateFilter;
 
 /** O coverage é lido do banco a cada operação, não do token: alterações valem imediatamente. */
 @Component
@@ -53,25 +54,5 @@ public class ReviewerAccessPolicy {
             allowed.retainAll(asked);
         }
         return StateFilter.only(allowed);
-    }
-
-    /** {@code states == null}: sem restrição; conjunto vazio: nenhuma UF permitida. */
-    public record StateFilter(Set<Uf> states) {
-
-        static StateFilter unrestricted() {
-            return new StateFilter(null);
-        }
-
-        static StateFilter only(Set<Uf> states) {
-            return new StateFilter(Set.copyOf(states));
-        }
-
-        public boolean isUnrestricted() {
-            return states == null;
-        }
-
-        public boolean matchesNothing() {
-            return states != null && states.isEmpty();
-        }
     }
 }

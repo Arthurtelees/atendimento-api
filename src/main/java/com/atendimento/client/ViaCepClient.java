@@ -10,7 +10,6 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-import com.atendimento.client.CepClient;
 import com.atendimento.domain.Uf;
 import com.atendimento.exception.CepServiceUnavailableException;
 

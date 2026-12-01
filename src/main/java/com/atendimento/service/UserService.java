@@ -1,7 +1,6 @@
 package com.atendimento.service;
 
 import java.time.Clock;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -12,13 +11,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.atendimento.audit.Audit;
-import com.atendimento.audit.AuditAction;
+import com.atendimento.domain.AuditAction;
 import com.atendimento.domain.Role;
 import com.atendimento.domain.Uf;
 import com.atendimento.domain.User;
 import com.atendimento.dto.CreateUserRequest;
 import com.atendimento.dto.RegisterRequest;
-import com.atendimento.exception.ApiFieldError;
 import com.atendimento.exception.BusinessRuleException;
 import com.atendimento.exception.ConflictException;
 import com.atendimento.exception.NotFoundException;
@@ -48,18 +46,12 @@ public class UserService {
     @Transactional
     @Audit(action = AuditAction.USER_CREATE, resourceId = "#result?.id", details = "#request.role()")
     public User create(CreateUserRequest request) {
-        if (request.role() == Role.CLIENT) {
-            throw new BusinessRuleException("INVALID_ROLE", "CLIENT se cadastra via /auth/register.",
-                    List.of(ApiFieldError.of("role", "deve ser ANALYST ou ADMIN")));
-        }
-        if (request.role() == Role.ANALYST && (request.coverageUfs() == null || request.coverageUfs().isEmpty())) {
-            throw new BusinessRuleException("COVERAGE_REQUIRED", "ANALYST precisa cobrir ao menos uma UF.",
-                    List.of(ApiFieldError.of("coverageUfs", "deve conter ao menos uma UF")));
-        }
         return createStaff(request.name(), request.email(), request.password(), request.role(), request.coverageUfs());
     }
 
+    /** Também usado na criação do admin inicial; as regras de role e coverage ficam em {@link User}. */
     @Transactional
+    @Audit(action = AuditAction.USER_CREATE, resourceId = "#result?.id", details = "#role")
     public User createStaff(String name, String email, String rawPassword, Role role, Set<Uf> coverage) {
         ensureEmailAvailable(email);
         return users.save(User.newStaff(name, email, passwordEncoder.encode(rawPassword), role, coverage,
@@ -70,10 +62,23 @@ public class UserService {
     @Audit(action = AuditAction.USER_COVERAGE_UPDATE, resourceId = "#userId", details = "#ufs")
     public User updateCoverage(UUID userId, Set<Uf> ufs) {
         User user = get(userId);
-        if (user.getRole() != Role.ANALYST) {
-            throw new BusinessRuleException("NOT_AN_ANALYST", "Apenas usuários ANALYST possuem coverage de UFs.");
-        }
         user.replaceCoverage(ufs);
+        return user;
+    }
+
+    /** O token do usuário desativado deixa de valer na próxima requisição (ver {@code SecurityConfig}). */
+    @Transactional
+    @Audit(action = AuditAction.USER_STATUS_UPDATE, resourceId = "#userId", details = "'active=' + #active")
+    public User updateActive(UUID actorId, UUID userId, boolean active) {
+        if (!active && userId.equals(actorId)) {
+            throw new BusinessRuleException("CANNOT_DEACTIVATE_SELF", "Um admin não pode desativar a si mesmo.");
+        }
+        User user = get(userId);
+        if (active) {
+            user.activate();
+        } else {
+            user.deactivate();
+        }
         return user;
     }
 

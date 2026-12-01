@@ -1,28 +1,36 @@
 package com.atendimento.security;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
 
+import com.atendimento.domain.User;
+import com.atendimento.repository.UserRepository;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
 /**
@@ -33,8 +41,8 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, ProblemDetailSecurityHandler problemHandler)
-            throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, ProblemDetailSecurityHandler problemHandler,
+            UserRepository users) throws Exception {
         http
                 // sem cookie de sessão: o token vai no header, então CSRF não se aplica
                 .csrf(AbstractHttpConfigurer::disable)
@@ -50,7 +58,7 @@ public class SecurityConfig {
                         .requestMatchers("/solicitations/**").hasRole("CLIENT")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(authenticationFromDatabase(users)))
                         .authenticationEntryPoint(problemHandler)
                         .accessDeniedHandler(problemHandler))
                 .exceptionHandling(ex -> ex
@@ -78,13 +86,13 @@ public class SecurityConfig {
         return decoder;
     }
 
-    private static JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
-        authorities.setAuthoritiesClaimName(TokenService.CLAIM_ROLE);
-        authorities.setAuthorityPrefix("ROLE_");
-        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(authorities);
-        return converter;
+    /** A role vem do banco, não do token: usuário desativado perde o acesso na requisição seguinte. */
+    private static Converter<Jwt, AbstractAuthenticationToken> authenticationFromDatabase(UserRepository users) {
+        return jwt -> users.findById(UUID.fromString(jwt.getSubject()))
+                .filter(User::isActive)
+                .map(user -> new JwtAuthenticationToken(jwt,
+                        List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())), jwt.getSubject()))
+                .orElseThrow(() -> new DisabledException("Usuário inexistente ou desativado"));
     }
 
     private static SecretKey secretKey(JwtProperties properties) {

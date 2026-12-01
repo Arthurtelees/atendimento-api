@@ -22,7 +22,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.atendimento.audit.Audit;
-import com.atendimento.audit.AuditAction;
+import com.atendimento.domain.AuditAction;
 import com.atendimento.domain.Solicitation;
 import com.atendimento.domain.SolicitationChangedEvent;
 import com.atendimento.repository.SolicitationRepository;

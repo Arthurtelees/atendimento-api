@@ -9,7 +9,6 @@ import org.springframework.util.StringUtils;
 import com.atendimento.config.ClockConfig;
 import com.atendimento.domain.SolicitationStatus;
 import com.atendimento.dto.SearchCriteria;
-import com.atendimento.service.ReviewerAccessPolicy.StateFilter;
 
 import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
@@ -17,13 +16,14 @@ import co.elastic.clients.elasticsearch._types.query_dsl.Operator;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch._types.query_dsl.TextQueryType;
 
-/** Texto livre em {@code must} (conta para a relevância); os demais critérios em {@code filter}. */
+/** Texto livre em {@code must}/{@code should} (contam para a relevância); os demais critérios em {@code filter}. */
 public final class SearchQueryBuilder {
 
     static final List<FieldValue> REVIEWABLE_STATUSES = Arrays.stream(SolicitationStatus.values())
             .filter(status -> status != SolicitationStatus.DRAFT)
             .map(status -> FieldValue.of(status.name()))
             .toList();
+    private static final List<String> TEXT_FIELDS = List.of("title^3", "description", "city^2", "neighborhood", "street");
     private static final ZoneId ZONE = ClockConfig.BUSINESS_ZONE;
 
     private SearchQueryBuilder() {
@@ -33,13 +33,17 @@ public final class SearchQueryBuilder {
         BoolQuery.Builder b = new BoolQuery.Builder();
 
         if (StringUtils.hasText(c.q())) {
-            b.must(m -> m.multiMatch(mm -> mm
-                    .query(c.q().strip())
-                    .fields("title^3", "description", "city^2", "neighborhood", "street")
-                    .type(TextQueryType.BestFields)
-                    .fuzziness("AUTO")
-                    .prefixLength(1)
-                    .operator(Operator.And)));
+            String text = c.q().strip();
+            // todos os termos num mesmo campo, tolerando erro de digitação, ou espalhados entre os campos
+            // ("split são paulo" = título + cidade); cross_fields não aceita fuzziness, por isso as duas
+            b.must(m -> m.bool(any -> any
+                    .should(s -> s.multiMatch(mm -> mm.query(text).fields(TEXT_FIELDS)
+                            .type(TextQueryType.BestFields).fuzziness("AUTO").prefixLength(1).operator(Operator.And)))
+                    .should(s -> s.multiMatch(mm -> mm.query(text).fields(TEXT_FIELDS)
+                            .type(TextQueryType.CrossFields).operator(Operator.And)))
+                    .minimumShouldMatch("1")));
+            // frase exata no título sobe no ranking, sem excluir quem só casa termo a termo
+            b.should(s -> s.matchPhrase(mp -> mp.field("title").query(text).boost(2.0f)));
         }
 
         // allow-list em vez de excluir DRAFT: se o mapping estiver errado, a busca falha fechada

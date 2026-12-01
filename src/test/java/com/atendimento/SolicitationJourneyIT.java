@@ -26,8 +26,8 @@ import org.testcontainers.elasticsearch.ElasticsearchContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import com.atendimento.client.CepClient;
 import com.atendimento.client.CepAddress;
+import com.atendimento.client.CepClient;
 import com.atendimento.domain.Uf;
 import com.atendimento.search.SolicitationDocument;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -122,8 +122,17 @@ class SolicitationJourneyIT {
                 "description", "Tentativa de edição após o submit."), client, 409);
 
         // dono e coverage
-        call(HttpMethod.POST, "/auth/register", Map.of("name", "João", "email", "joao@it.com", "password", "Senha123"), null, 201);
-        call(HttpMethod.GET, base, null, login("joao@it.com", "Senha123"), 404);
+        String joaoId = call(HttpMethod.POST, "/auth/register",
+                Map.of("name", "João", "email", "joao@it.com", "password", "Senha123"), null, 201).get("id").asText();
+        String joao = login("joao@it.com", "Senha123");
+        call(HttpMethod.GET, base, null, joao, 404);
+
+        // usuário desativado perde o acesso na requisição seguinte, mesmo com o token ainda válido
+        call(HttpMethod.PUT, "/admin/users/" + joaoId + "/active", Map.of("active", false), admin, 200);
+        call(HttpMethod.GET, "/solicitations", null, joao, 401);
+        call(HttpMethod.POST, "/auth/login", Map.of("email", "joao@it.com", "password", "Senha123"), null, 401);
+        String adminId = call(HttpMethod.GET, "/admin/users?role=ADMIN", null, admin, 200).at("/items/0/id").asText();
+        call(HttpMethod.PUT, "/admin/users/" + adminId + "/active", Map.of("active", false), admin, 422);
 
         String analystPath = "/analyst/solicitations/" + id;
         call(HttpMethod.GET, analystPath, null, analystMg, 403);

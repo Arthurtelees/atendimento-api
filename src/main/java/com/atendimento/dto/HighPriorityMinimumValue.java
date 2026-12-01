@@ -1,4 +1,4 @@
-package com.atendimento.validation;
+package com.atendimento.dto;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;

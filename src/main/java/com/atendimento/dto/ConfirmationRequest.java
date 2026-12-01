@@ -5,7 +5,6 @@ import java.time.LocalDate;
 
 import com.atendimento.domain.Priority;
 import com.atendimento.domain.Solicitation;
-import com.atendimento.validation.HighPriorityMinimumValue;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;

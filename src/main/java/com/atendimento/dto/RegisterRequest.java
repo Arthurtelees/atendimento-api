@@ -1,6 +1,7 @@
 package com.atendimento.dto;
 
 import com.atendimento.validation.StrongPassword;
+import com.atendimento.validation.Trim;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
@@ -12,11 +13,17 @@ public record RegisterRequest(
         @Schema(example = "Maria Cliente")
         String name,
 
-        @NotBlank(message = "é obrigatório") @Email(message = "formato inválido") @Size(max = 160)
+        @NotBlank(message = "é obrigatório") @Email(message = "formato inválido")
+        @Size(max = 160, message = "deve ter no máximo 160 caracteres")
         @Schema(example = "maria@email.com")
         String email,
 
         @StrongPassword
         @Schema(example = "Senha123")
         String password) {
+
+    public RegisterRequest {
+        name = Trim.of(name);
+        email = Trim.of(email);
+    }
 }

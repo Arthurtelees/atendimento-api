@@ -17,13 +17,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
 
+import com.atendimento.domain.AuditAction;
 import com.atendimento.domain.AuditLog;
 import com.atendimento.domain.Decision;
 import com.atendimento.domain.Role;
 import com.atendimento.exception.ConflictException;
 import com.atendimento.security.CurrentUser;
 import com.atendimento.security.CurrentUserProvider;
-import com.atendimento.service.AuditLogService;
 import com.atendimento.support.TestData;
 
 class AuditAspectTest {

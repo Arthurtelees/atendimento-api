@@ -199,5 +199,16 @@ Authorization: Bearer {{admin.response.body.accessToken}}
 GET {{baseUrl}}/actuator/prometheus
 Authorization: Bearer {{admin.response.body.accessToken}}
 
+### Desativa o Marcos: o token dele deixa de valer na hora
+PUT {{baseUrl}}/admin/users/{{marcos.response.body.userId}}/active
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "active": false }
+
+### Mesmo token de antes, agora recusado → 401
+GET {{baseUrl}}/analyst/solicitations/search
+Authorization: Bearer {{marcos.response.body.accessToken}}
+
 ### Health (público)
 GET {{baseUrl}}/actuator/health

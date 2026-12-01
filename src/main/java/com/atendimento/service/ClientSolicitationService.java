@@ -10,12 +10,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import com.atendimento.audit.Audit;
-import com.atendimento.audit.AuditAction;
-import com.atendimento.client.CepClient;
 import com.atendimento.client.CepAddress;
+import com.atendimento.client.CepClient;
 import com.atendimento.domain.Address;
+import com.atendimento.domain.AuditAction;
 import com.atendimento.domain.Solicitation;
 import com.atendimento.domain.SolicitationChangedEvent;
 import com.atendimento.domain.SolicitationChangedEvent.ChangeType;
@@ -39,14 +40,16 @@ public class ClientSolicitationService {
     private final CepClient cepClient;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final TransactionOperations transaction;
 
     public ClientSolicitationService(SolicitationRepository solicitations, SolicitationValidator validator,
-            CepClient cepClient, Clock clock, ApplicationEventPublisher events) {
+            CepClient cepClient, Clock clock, ApplicationEventPublisher events, TransactionOperations transaction) {
         this.solicitations = solicitations;
         this.validator = validator;
         this.cepClient = cepClient;
         this.clock = clock;
         this.events = events;
+        this.transaction = transaction;
     }
 
     @Transactional
@@ -64,14 +67,19 @@ public class ClientSolicitationService {
         return changed(s, ChangeType.STEP_SAVED);
     }
 
-    /** O ViaCEP é consultado antes de alterar o agregado: se falhar, a etapa não é concluída. */
-    @Transactional
+    /**
+     * O ViaCEP é consultado fora de transação, para não segurar uma conexão do banco durante a chamada
+     * externa, e antes de alterar o agregado: se falhar, a etapa não é concluída.
+     */
     public Solicitation saveAddress(UUID clientId, UUID id, AddressRequest request) {
-        Solicitation s = findOwned(clientId, id);
-        s.beginStep(WizardStep.ADDRESS); // antes de chamar o serviço externo
+        findOwned(clientId, id).beginStep(WizardStep.ADDRESS);
         validator.validateStep(WizardStep.ADDRESS, request);
-        s.saveAddress(resolveAddress(request), clock.instant());
-        return changed(s, ChangeType.STEP_SAVED);
+        Address address = resolveAddress(request);
+        return transaction.execute(tx -> {
+            Solicitation s = findOwned(clientId, id);
+            s.saveAddress(address, clock.instant());
+            return changed(s, ChangeType.STEP_SAVED);
+        });
     }
 
     @Transactional

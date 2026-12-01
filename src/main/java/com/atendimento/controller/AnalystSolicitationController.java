@@ -50,7 +50,8 @@ public class AnalystSolicitationController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Em análise"),
             @ApiResponse(responseCode = "403", description = "Perfil sem permissão ou UF fora do coverage"),
-            @ApiResponse(responseCode = "409", description = "Status diferente de SUBMITTED ou modificação concorrente") })
+            @ApiResponse(responseCode = "409",
+                    description = "Status diferente de SUBMITTED ou modificação concorrente") })
     public SolicitationResponse start(@PathVariable UUID id) {
         return SolicitationResponse.from(service.startReview(reviewerId(), id));
     }
@@ -60,7 +61,8 @@ public class AnalystSolicitationController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Decidida"),
             @ApiResponse(responseCode = "403", description = "Perfil sem permissão ou UF fora do coverage"),
-            @ApiResponse(responseCode = "409", description = "Status diferente de IN_REVIEW ou modificação concorrente") })
+            @ApiResponse(responseCode = "409",
+                    description = "Status diferente de IN_REVIEW ou modificação concorrente") })
     public SolicitationResponse decide(@PathVariable UUID id, @Valid @RequestBody DecisionRequest request) {
         return SolicitationResponse.from(service.decide(reviewerId(), id, request.decision(), request.comment()));
     }

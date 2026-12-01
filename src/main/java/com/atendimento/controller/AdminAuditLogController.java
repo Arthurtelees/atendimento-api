@@ -11,12 +11,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.atendimento.audit.AuditAction;
+import com.atendimento.audit.AuditLogService;
 import com.atendimento.config.OpenApiConfig;
+import com.atendimento.domain.AuditAction;
 import com.atendimento.domain.AuditLog;
 import com.atendimento.dto.AuditLogResponse;
 import com.atendimento.dto.PageResponse;
-import com.atendimento.service.AuditLogService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -41,7 +41,8 @@ public class AdminAuditLogController {
             @RequestParam(required = false) String resourceId,
             @RequestParam(required = false) UUID actorId,
             @RequestParam(required = false) AuditLog.Outcome outcome,
-            @ParameterObject @PageableDefault(size = 50, sort = "occurredAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @ParameterObject
+            @PageableDefault(size = 50, sort = "occurredAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return PageResponse.from(service.find(action, resourceId, actorId, outcome, pageable), AuditLogResponse::from);
     }
 }

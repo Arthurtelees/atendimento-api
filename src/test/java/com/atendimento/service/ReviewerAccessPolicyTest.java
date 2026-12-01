@@ -19,7 +19,7 @@ import com.atendimento.domain.User;
 import com.atendimento.exception.ForbiddenException;
 import com.atendimento.exception.NotFoundException;
 import com.atendimento.repository.UserRepository;
-import com.atendimento.service.ReviewerAccessPolicy.StateFilter;
+import com.atendimento.search.StateFilter;
 import com.atendimento.support.TestData;
 
 class ReviewerAccessPolicyTest {

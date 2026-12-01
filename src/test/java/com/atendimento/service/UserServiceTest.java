@@ -9,11 +9,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.atendimento.domain.Role;
 import com.atendimento.domain.Uf;
@@ -33,7 +36,11 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(users.save(any())).thenAnswer(inv -> {
+            User user = inv.getArgument(0);
+            ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
+            return user;
+        });
         when(encoder.encode(anyString())).thenReturn("hashed");
     }
 
@@ -69,6 +76,32 @@ class UserServiceTest {
         assertThatThrownBy(() -> service.create(new CreateUserRequest("A", "a@x.com", "Senha123", Role.ANALYST, Set.of())))
                 .isInstanceOf(BusinessRuleException.class)
                 .extracting("code").isEqualTo("COVERAGE_REQUIRED");
+    }
+
+    @Test
+    void coverageRulesLiveInTheDomainAndAnswerTheSameEverywhere() {
+        User analyst = service.create(new CreateUserRequest("A", "a@x.com", "Senha123", Role.ANALYST, Set.of(Uf.SP)));
+        User admin = service.create(new CreateUserRequest("B", "b@x.com", "Senha123", Role.ADMIN, null));
+        when(users.findById(analyst.getId())).thenReturn(Optional.of(analyst));
+        when(users.findById(admin.getId())).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> service.updateCoverage(analyst.getId(), Set.of()))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("COVERAGE_REQUIRED");
+        assertThatThrownBy(() -> service.updateCoverage(admin.getId(), Set.of(Uf.SP)))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("NOT_AN_ANALYST");
+    }
+
+    @Test
+    void adminCanDeactivateOthersButNotThemselves() {
+        User analyst = service.create(new CreateUserRequest("A", "a@x.com", "Senha123", Role.ANALYST, Set.of(Uf.SP)));
+        when(users.findById(analyst.getId())).thenReturn(Optional.of(analyst));
+        UUID adminId = UUID.randomUUID();
+
+        service.updateActive(adminId, analyst.getId(), false);
+
+        assertThat(analyst.isActive()).isFalse();
+        assertThatThrownBy(() -> service.updateActive(adminId, adminId, false))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("CANNOT_DEACTIVATE_SELF");
     }
 
     @Test

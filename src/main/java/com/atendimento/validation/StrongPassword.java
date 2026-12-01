@@ -12,17 +12,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Máximo de 72: o BCrypt ignora os bytes além disso. */
+/** O limite real é de 72 bytes: o BCrypt não aceita senhas maiores, e letras acentuadas ocupam 2 bytes. */
 @NotBlank(message = "é obrigatória")
 @Size(min = 8, max = 72, message = "deve ter entre 8 e 72 caracteres")
 @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*\\d).*$", message = "deve conter ao menos uma letra e um número")
-@Constraint(validatedBy = {})
+@Constraint(validatedBy = StrongPasswordValidator.class)
 @Documented
 @Target({ ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT })
 @Retention(RetentionPolicy.RUNTIME)
 public @interface StrongPassword {
 
-    String message() default "senha inválida";
+    String message() default "deve ter no máximo 72 bytes (letras acentuadas contam como 2)";
 
     Class<?>[] groups() default {};
 

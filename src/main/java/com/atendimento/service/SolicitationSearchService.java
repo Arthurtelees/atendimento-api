@@ -12,7 +12,6 @@ import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHit;
 import org.springframework.data.elasticsearch.core.SearchHits;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import com.atendimento.domain.User;
@@ -25,7 +24,7 @@ import com.atendimento.exception.ValidationException;
 import com.atendimento.search.SearchQueryBuilder;
 import com.atendimento.search.SearchSort;
 import com.atendimento.search.SolicitationDocument;
-import com.atendimento.service.ReviewerAccessPolicy.StateFilter;
+import com.atendimento.search.StateFilter;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -47,7 +46,6 @@ public class SolicitationSearchService {
         this.registry = registry;
     }
 
-    @Transactional(readOnly = true)
     public PageResponse<SolicitationSummary> search(UUID reviewerId, SearchCriteria criteria, int page, int size,
             String sort) {
         validate(criteria, page, size);
@@ -69,7 +67,7 @@ public class SolicitationSearchService {
         try {
             SearchHits<SolicitationDocument> hits = operations.search(query, SolicitationDocument.class);
             List<SolicitationSummary> items = hits.getSearchHits().stream()
-                    .map(SearchHit::getContent).map(SolicitationSummary::from).toList();
+                    .map(SearchHit::getContent).map(SolicitationDocument::toSummary).toList();
             outcome = "success";
             return PageResponse.of(items, page, size, hits.getTotalHits());
         } catch (DataAccessResourceFailureException | NoSuchIndexException e) {

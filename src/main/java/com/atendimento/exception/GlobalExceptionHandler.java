@@ -8,6 +8,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.ResolvableType;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -21,6 +22,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -33,8 +35,6 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 
-import jakarta.validation.ConstraintViolationException;
-
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
@@ -45,14 +45,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail pd = problem(ex.getStatus(), ex.getCode(), ex.getMessage(), ex.getErrors());
         ex.getProperties().forEach(pd::setProperty);
         return pd;
-    }
-
-    @ExceptionHandler(ConstraintViolationException.class)
-    public ProblemDetail handleConstraintViolation(ConstraintViolationException ex) {
-        List<ApiFieldError> errors = ex.getConstraintViolations().stream()
-                .map(v -> ApiFieldError.of(lastNode(v.getPropertyPath().toString()), v.getMessage()))
-                .toList();
-        return problem(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Parâmetros inválidos.", errors);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -150,6 +142,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
             HttpStatusCode statusCode, WebRequest request) {
+        // os erros padrão do Spring (405, 415...) chegam aqui sem corpo; o detalhe vem de messages.properties
+        if (body == null && ex instanceof ErrorResponse errorResponse) {
+            body = errorResponse.updateAndGetBody(getMessageSource(), LocaleContextHolder.getLocale());
+        }
         if (body instanceof ProblemDetail pd) {
             pd.setProperty("code", HttpStatus.valueOf(statusCode.value()).name());
             pd.setProperty("timestamp", Instant.now());
@@ -178,10 +174,5 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             }
         }
         return sb.toString();
-    }
-
-    private static String lastNode(String path) {
-        int idx = path.lastIndexOf('.');
-        return idx >= 0 ? path.substring(idx + 1) : path;
     }
 }

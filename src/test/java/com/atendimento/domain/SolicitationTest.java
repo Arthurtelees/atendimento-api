@@ -87,6 +87,17 @@ class SolicitationTest {
         }
 
         @Test
+        void cannotSubmitBeforeAllStepsAreSaved() {
+            Solicitation s = TestData.draft();
+            s.saveBasicData(ServiceType.MAINTENANCE, "Manutenção", "Manutenção preventiva do equipamento.", NOW);
+
+            assertThatThrownBy(() -> s.submit(NOW))
+                    .isInstanceOf(BusinessRuleException.class)
+                    .extracting("code").isEqualTo("SOLICITATION_INCOMPLETE");
+            assertThat(s.getStatus()).isEqualTo(SolicitationStatus.DRAFT);
+        }
+
+        @Test
         void cannotSubmitTwice() {
             Solicitation s = TestData.submitted(Uf.SP);
 

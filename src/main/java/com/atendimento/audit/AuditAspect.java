@@ -27,7 +27,6 @@ import com.atendimento.domain.AuditLog;
 import com.atendimento.exception.ApiException;
 import com.atendimento.security.CurrentUser;
 import com.atendimento.security.CurrentUserProvider;
-import com.atendimento.service.AuditLogService;
 
 /**
  * Executa por fora da transação: SUCCESS só é gravado após o commit e falhas no commit

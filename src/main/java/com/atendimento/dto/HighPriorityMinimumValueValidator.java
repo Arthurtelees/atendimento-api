@@ -1,9 +1,8 @@
-package com.atendimento.validation;
+package com.atendimento.dto;
 
 import java.math.BigDecimal;
 
 import com.atendimento.domain.Priority;
-import com.atendimento.dto.ConfirmationRequest;
 
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
