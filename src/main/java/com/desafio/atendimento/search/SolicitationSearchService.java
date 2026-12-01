@@ -2,11 +2,13 @@ package com.desafio.atendimento.search;
 
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.elasticsearch.NoSuchIndexException;
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHit;
@@ -34,17 +36,15 @@ import co.elastic.clients.elasticsearch._types.query_dsl.Operator;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch._types.query_dsl.TextQueryType;
 
-/**
- * Busca de solicitações para ANALYST/ADMIN.
- * <p>
- * Estrutura da query: o texto livre vai em {@code must} (influencia o score); todo o resto vai em
- * {@code filter} (sim/não, sem score, cacheável pelo Elasticsearch). O filtro de UF é sempre o
- * calculado pela {@link ReviewerAccessPolicy}, nunca o parâmetro cru da requisição.
- */
+/** O filtro de UF aplicado é sempre o da {@link ReviewerAccessPolicy}, nunca o parâmetro recebido. */
 @Service
 public class SolicitationSearchService {
 
-    static final int MAX_RESULT_WINDOW = 10_000; // index.max_result_window padrão do Elasticsearch
+    static final int MAX_RESULT_WINDOW = 10_000; // index.max_result_window padrão
+    private static final List<FieldValue> REVIEWABLE_STATUSES = Arrays.stream(SolicitationStatus.values())
+            .filter(status -> status != SolicitationStatus.DRAFT)
+            .map(status -> FieldValue.of(status.name()))
+            .toList();
     private static final ZoneId ZONE = ClockConfig.BUSINESS_ZONE;
 
     private final ElasticsearchOperations operations;
@@ -58,14 +58,14 @@ public class SolicitationSearchService {
         this.registry = registry;
     }
 
-    @Transactional(readOnly = true) // só para carregar o avaliador (coverage) do banco
+    @Transactional(readOnly = true)
     public PageResponse<SolicitationSummary> search(UUID reviewerId, SearchCriteria criteria, int page, int size,
             String sort) {
         validate(criteria, page, size);
         User reviewer = accessPolicy.loadReviewer(reviewerId);
         StateFilter stateFilter = accessPolicy.searchableStates(reviewer, criteria.states());
         if (stateFilter.matchesNothing()) {
-            return PageResponse.of(List.of(), page, size, 0); // nem consulta o índice
+            return PageResponse.of(List.of(), page, size, 0);
         }
 
         boolean hasQ = StringUtils.hasText(criteria.q());
@@ -73,16 +73,17 @@ public class SolicitationSearchService {
                 .withQuery(Query.of(q -> q.bool(buildBool(criteria, stateFilter))))
                 .withSort(SearchSort.parse(sort, hasQ))
                 .withPageable(PageRequest.of(page, size))
-                .withTrackTotalHits(true) // total exato mesmo acima de 10 mil
+                .withTrackTotalHits(true)
                 .build();
         Timer.Sample sample = Timer.start(registry);
-        String outcome = "success";
+        String outcome = "error";
         try {
             SearchHits<SolicitationDocument> hits = operations.search(query, SolicitationDocument.class);
             List<SolicitationSummary> items = hits.getSearchHits().stream()
                     .map(SearchHit::getContent).map(SolicitationSummary::from).toList();
+            outcome = "success";
             return PageResponse.of(items, page, size, hits.getTotalHits());
-        } catch (DataAccessResourceFailureException e) {
+        } catch (DataAccessResourceFailureException | NoSuchIndexException e) {
             outcome = "unavailable";
             throw new ServiceUnavailableException("SEARCH_UNAVAILABLE", "Serviço de busca indisponível no momento.");
         } finally {
@@ -104,13 +105,13 @@ public class SolicitationSearchService {
                     .query(c.q().strip())
                     .fields("title^3", "description", "city^2", "neighborhood", "street")
                     .type(TextQueryType.BestFields)
-                    .fuzziness("AUTO")      // tolera erro de digitação ("instalaçao", "manutencão")
-                    .prefixLength(1)        // 1º caractere exato: menos ruído e mais rápido
+                    .fuzziness("AUTO")
+                    .prefixLength(1)
                     .operator(Operator.And)));
         }
 
-        // Rascunho é privado do cliente: nunca aparece para avaliadores
-        b.mustNot(mn -> mn.term(t -> t.field("status").value(SolicitationStatus.DRAFT.name())));
+        // allow-list em vez de excluir DRAFT: se o mapping estiver errado, a busca falha fechada
+        b.filter(f -> f.terms(t -> t.field("status").terms(v -> v.value(REVIEWABLE_STATUSES))));
 
         if (c.status() != null) {
             b.filter(f -> f.term(t -> t.field("status").value(c.status().name())));

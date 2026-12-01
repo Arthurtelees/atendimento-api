@@ -9,7 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SolicitationRepository extends JpaRepository<Solicitation, UUID> {
 
-    /** Busca já filtrando pelo dono: recurso de outro cliente é indistinguível de inexistente (404). */
     Optional<Solicitation> findByIdAndClientId(UUID id, UUID clientId);
 
     Page<Solicitation> findByClientId(UUID clientId, Pageable pageable);

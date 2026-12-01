@@ -35,10 +35,6 @@ import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 
 import jakarta.validation.ConstraintViolationException;
 
-/**
- * Converte toda exceção em um {@link ProblemDetail} (RFC 7807) com o mesmo formato:
- * {@code type, title, status, detail, instance, code, timestamp, errors[]}.
- */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
@@ -64,7 +60,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String message = "Valor inválido: '%s'.".formatted(ex.getValue());
         Class<?> type = ex.getRequiredType();
         if (type != null && Collection.class.isAssignableFrom(type)) {
-            // Set<Uf>, List<Status>...: as opções vêm do tipo do elemento
             type = ResolvableType.forMethodParameter(ex.getParameter()).asCollection().resolveGeneric(0);
         }
         if (type != null && type.isEnum()) {
@@ -109,8 +104,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR",
                 "Erro interno inesperado.", List.of());
     }
-
-    // ---- exceções do Spring MVC (sobrescritas para manter o mesmo formato) ----
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
@@ -157,7 +150,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
             HttpStatusCode statusCode, WebRequest request) {
-        // Demais exceções do MVC (405, 415, 404 de rota...) ganham code/timestamp também
         if (body instanceof ProblemDetail pd) {
             pd.setProperty("code", HttpStatus.valueOf(statusCode.value()).name());
             pd.setProperty("timestamp", Instant.now());
@@ -176,7 +168,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return pd;
     }
 
-    /** Caminho legível do campo no JSON, ex.: {@code coverageUfs[0]} ou {@code address.number}. */
     private static String jsonPath(List<JsonMappingException.Reference> path) {
         StringBuilder sb = new StringBuilder();
         for (JsonMappingException.Reference ref : path) {

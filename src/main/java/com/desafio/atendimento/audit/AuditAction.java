@@ -1,6 +1,5 @@
 package com.desafio.atendimento.audit;
 
-/** Ações auditadas e o tipo de recurso que cada uma afeta. */
 public enum AuditAction {
     AUTH_REGISTER("USER"),
     AUTH_LOGIN("USER"),

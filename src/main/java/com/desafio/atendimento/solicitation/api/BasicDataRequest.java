@@ -9,7 +9,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Etapa 1. Texto é normalizado (trim) antes da validação, então "  ab  " conta como 2 caracteres. */
 public record BasicDataRequest(
         @NotNull(message = "é obrigatório")
         @Schema(example = "INSTALLATION")
@@ -30,7 +29,6 @@ public record BasicDataRequest(
         description = Trim.of(description);
     }
 
-    /** Reconstrói a etapa a partir do estado salvo, para revalidação no submit. */
     public static BasicDataRequest from(Solicitation s) {
         return new BasicDataRequest(s.getServiceType(), s.getTitle(), s.getDescription());
     }

@@ -24,7 +24,6 @@ import com.desafio.atendimento.solicitation.domain.Decision;
 import com.desafio.atendimento.support.TestData;
 import com.desafio.atendimento.user.domain.Role;
 
-/** Testa o aspect de verdade (proxy AspectJ), sem subir o contexto Spring. */
 class AuditAspectTest {
 
     private final AuditLogWriter writer = mock(AuditLogWriter.class);
@@ -102,12 +101,10 @@ class AuditAspectTest {
     record Created(UUID id) {
     }
 
-    /** Alvo fictício: o aspect só depende da anotação, não do service real. */
     public static class FakeService {
 
         @Audit(action = AuditAction.SOLICITATION_SUBMIT, resourceId = "#id")
         public void submit(UUID id) {
-            // sucesso
         }
 
         @Audit(action = AuditAction.SOLICITATION_CREATE, resourceId = "#result?.id()")
@@ -121,7 +118,6 @@ class AuditAspectTest {
         }
 
         public void notAudited() {
-            // sem @Audit
         }
     }
 }

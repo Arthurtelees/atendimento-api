@@ -24,7 +24,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final Clock clock;
-    /** Hash usado quando o e-mail não existe, para o tempo de resposta não revelar quais e-mails existem. */
+    /** Comparado quando o e-mail não existe, para o tempo de resposta não revelar quais e-mails estão cadastrados. */
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokenService,
@@ -36,7 +36,6 @@ public class AuthService {
         this.dummyHash = passwordEncoder.encode("timing-attack-dummy-password");
     }
 
-    /** Auto-cadastro: sempre cria CLIENT, independentemente do que vier no corpo. */
     @Transactional
     @Audit(action = AuditAction.AUTH_REGISTER, resourceId = "#result?.id")
     public User register(RegisterRequest request) {
@@ -54,7 +53,6 @@ public class AuthService {
         String hash = user != null ? user.getPasswordHash() : dummyHash;
         boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
         if (user == null || !passwordMatches || !user.isActive()) {
-            // Mesma mensagem para todos os casos: não revela se o e-mail existe
             throw new BadCredentialsException("Credenciais inválidas");
         }
         TokenService.IssuedToken token = tokenService.issue(user);

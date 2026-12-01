@@ -9,9 +9,8 @@ import com.desafio.atendimento.solicitation.domain.SolicitationStatus;
 import com.desafio.atendimento.user.domain.Uf;
 
 /**
- * Filtros pedidos na busca. {@code states} é o que o cliente da API PEDIU; o filtro efetivo de UF
- * é decidido pela {@code ReviewerAccessPolicy}. {@code dateFrom/dateTo} filtram a data de criação
- * (dias inclusivos, fuso America/Sao_Paulo).
+ * {@code states} é o filtro pedido; o efetivo é definido pela {@code ReviewerAccessPolicy}.
+ * {@code dateFrom}/{@code dateTo} filtram a data de criação, em dias inclusivos.
  */
 public record SearchCriteria(
         String q,

@@ -12,7 +12,7 @@ spring:
     properties:
       hibernate:
         jdbc:
-          time_zone: UTC
+          "[time_zone]": UTC
   flyway:
     enabled: true
   elasticsearch:
@@ -45,7 +45,7 @@ app:
 management:
   metrics:
     tags:
-      application: ${spring.application.name}   # facilita filtrar no Prometheus/Grafana
+      application: ${spring.application.name}
   endpoints:
     web:
       exposure:

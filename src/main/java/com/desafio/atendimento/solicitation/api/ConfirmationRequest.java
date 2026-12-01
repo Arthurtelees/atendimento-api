@@ -14,7 +14,6 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotNull;
 
-/** Etapa 3. A regra cruzada (HIGH ⇒ valor ≥ 100) é uma constraint de classe. */
 @HighPriorityMinimumValue
 public record ConfirmationRequest(
         @NotNull(message = "é obrigatória")

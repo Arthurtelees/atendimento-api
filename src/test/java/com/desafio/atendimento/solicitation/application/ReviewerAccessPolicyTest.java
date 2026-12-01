@@ -22,7 +22,6 @@ import com.desafio.atendimento.user.domain.Uf;
 import com.desafio.atendimento.user.domain.User;
 import com.desafio.atendimento.user.domain.UserRepository;
 
-/** A regra de segurança central: role + coverage de UF. */
 class ReviewerAccessPolicyTest {
 
     private final UserRepository users = mock(UserRepository.class);

@@ -18,7 +18,6 @@ import com.desafio.atendimento.common.exception.ConflictException;
 import com.desafio.atendimento.support.TestData;
 import com.desafio.atendimento.user.domain.Uf;
 
-/** Máquina de estados e regras do wizard, direto na entidade (sem Spring, sem banco). */
 class SolicitationTest {
 
     private static final UUID ANALYST = UUID.randomUUID();

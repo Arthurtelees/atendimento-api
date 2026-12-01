@@ -29,10 +29,6 @@ import com.desafio.atendimento.solicitation.domain.SolicitationRepository;
 import com.desafio.atendimento.solicitation.domain.SolicitationStatus;
 import com.desafio.atendimento.solicitation.domain.WizardStep;
 
-/**
- * Casos de uso do CLIENT. Toda operação recebe o id do cliente autenticado e só enxerga
- * as solicitações dele: de outro cliente → 404 (não revela que o id existe).
- */
 @Service
 public class ClientSolicitationService {
 
@@ -68,14 +64,11 @@ public class ClientSolicitationService {
         return changed(s, ChangeType.STEP_SAVED);
     }
 
-    /**
-     * Consulta o ViaCEP antes de alterar qualquer coisa: se o CEP for inválido (422) ou o serviço
-     * falhar (503), a exceção desfaz a transação e a etapa não é concluída.
-     */
+    /** O ViaCEP é consultado antes de alterar o agregado: se falhar, a etapa não é concluída. */
     @Transactional
     public Solicitation saveAddress(UUID clientId, UUID id, AddressRequest request) {
         Solicitation s = findOwned(clientId, id);
-        s.beginStep(WizardStep.ADDRESS); // falha rápido antes de chamar o serviço externo
+        s.beginStep(WizardStep.ADDRESS); // antes de chamar o serviço externo
         validator.validateStep(WizardStep.ADDRESS, request);
 
         CepAddress found = cepLookup.lookup(request.cepDigits())
@@ -119,7 +112,7 @@ public class ClientSolicitationService {
         if (s.getStatus() == SolicitationStatus.DRAFT) {
             validator.validateForSubmit(s);
         }
-        s.submit(clock.instant()); // garante a transição (status != DRAFT → 409)
+        s.submit(clock.instant());
         return changed(s, ChangeType.SUBMITTED);
     }
 
@@ -140,7 +133,6 @@ public class ClientSolicitationService {
                 .orElseThrow(() -> new NotFoundException("Solicitação", id));
     }
 
-    /** Publica a mudança; a indexação só acontece se a transação for commitada. */
     private Solicitation changed(Solicitation s, ChangeType type) {
         events.publishEvent(new SolicitationChangedEvent(s, type));
         return s;

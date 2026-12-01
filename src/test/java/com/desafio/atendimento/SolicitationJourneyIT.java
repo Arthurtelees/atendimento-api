@@ -33,11 +33,8 @@ import com.desafio.atendimento.user.domain.Uf;
 import com.fasterxml.jackson.databind.JsonNode;
 
 /**
- * Teste de integração da jornada completa, de ponta a ponta via HTTP, com PostgreSQL e Elasticsearch
- * reais (Testcontainers). Só o ViaCEP é substituído por um stub, para o teste não depender da internet.
- * <p>
- * Cobre: cadastro → login → 3 etapas → submit (com e sem pendências) → start → decide →
- * busca com UF forçada → auditoria. Também checa dono (404) e coverage (403).
+ * Jornada completa via HTTP com PostgreSQL e Elasticsearch reais (Testcontainers).
+ * Só o ViaCEP é substituído por um stub.
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -55,9 +52,9 @@ class SolicitationJourneyIT {
     static ElasticsearchContainer elasticsearch =
             new ElasticsearchContainer("docker.elastic.co/elasticsearch/elasticsearch:8.18.2")
                     .withEnv("xpack.security.enabled", "false")
-                    .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m");
+                    .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m")
+                    .withEnv("action.auto_create_index", "-solicitations*,+*");
 
-    /** Stub do ViaCEP: dois CEPs conhecidos (SP e MG); qualquer outro "não existe". */
     @TestConfiguration
     static class CepStub {
 
@@ -79,6 +76,7 @@ class SolicitationJourneyIT {
     ElasticsearchOperations elastic;
 
     @Test
+    @SuppressWarnings("unchecked")
     void jornadaCompletaDoClienteAoAnalistaComBuscaEAuditoria() {
         String admin = login("admin@it.com", "Admin12345");
         createAnalyst(admin, "ana.sp@it.com", List.of("SP"));
@@ -86,13 +84,12 @@ class SolicitationJourneyIT {
         String analystSp = login("ana.sp@it.com", "Senha123");
         String analystMg = login("marcos.mg@it.com", "Senha123");
 
-        // cadastro: role enviada no corpo é ignorada (sempre CLIENT)
+        // role enviada no cadastro é ignorada
         JsonNode registered = call(HttpMethod.POST, "/auth/register", Map.of(
                 "name", "Maria", "email", "maria@it.com", "password", "Senha123", "role", "ADMIN"), null, 201);
         assertThat(registered.get("role").asText()).isEqualTo("CLIENT");
         String client = login("maria@it.com", "Senha123");
 
-        // rascunho + submit sem nada preenchido → 422 apontando etapas e campos
         String id = call(HttpMethod.POST, "/solicitations", null, client, 201).get("id").asText();
         String base = "/solicitations/" + id;
         JsonNode incomplete = call(HttpMethod.POST, base + "/submit", null, client, 422);
@@ -100,7 +97,7 @@ class SolicitationJourneyIT {
         assertThat(incomplete.get("incompleteSteps").toString()).isEqualTo("[1,2,3]");
         assertThat(incomplete.get("errors").findValuesAsText("field")).contains("title", "cep", "termsAccepted");
 
-        // etapa 1 (com trim), etapa 2 (CEP inexistente → 422, depois válido), etapa 3
+        // wizard
         JsonNode step1 = call(HttpMethod.PUT, base + "/steps/basic-data", Map.of("serviceType", "INSTALLATION",
                 "title", "  Instalação de ar-condicionado  ",
                 "description", "Instalar split de 12000 BTUs no quarto do casal."), client, 200);
@@ -114,7 +111,7 @@ class SolicitationJourneyIT {
         assertThat(step2.at("/address/state").asText()).isEqualTo("SP");
 
         call(HttpMethod.PUT, base + "/steps/confirmation", Map.of("priority", "HIGH", "preferredDate", "2099-01-15",
-                "estimatedValue", 50, "termsAccepted", true), client, 400); // HIGH exige ≥ 100
+                "estimatedValue", 50, "termsAccepted", true), client, 400);
         JsonNode step3 = call(HttpMethod.PUT, base + "/steps/confirmation", Map.of("priority", "HIGH",
                 "preferredDate", "2099-01-15", "estimatedValue", 350.0, "termsAccepted", true), client, 200);
         assertThat(step3.get("currentStep").asInt()).isEqualTo(4);
@@ -124,25 +121,29 @@ class SolicitationJourneyIT {
         call(HttpMethod.PUT, base + "/steps/basic-data", Map.of("serviceType", "INSPECTION", "title", "Outro",
                 "description", "Tentativa de edição após o submit."), client, 409);
 
-        // dono: outro cliente não enxerga a solicitação
+        // dono e coverage
         call(HttpMethod.POST, "/auth/register", Map.of("name", "João", "email", "joao@it.com", "password", "Senha123"), null, 201);
         call(HttpMethod.GET, base, null, login("joao@it.com", "Senha123"), 404);
 
-        // coverage: analista de MG não acessa solicitação de SP; cliente não acessa rota de analista
         String analystPath = "/analyst/solicitations/" + id;
         call(HttpMethod.GET, analystPath, null, analystMg, 403);
         call(HttpMethod.POST, analystPath + "/start", null, analystMg, 403);
         call(HttpMethod.GET, analystPath, null, client, 403);
 
-        // busca: indexada no submit; UF forçada ao coverage
+        // busca com UF forçada ao coverage; rascunhos nunca aparecem
+        String draftId = call(HttpMethod.POST, "/solicitations", null, client, 201).get("id").asText();
+        call(HttpMethod.PUT, "/solicitations/" + draftId + "/steps/basic-data", Map.of("serviceType", "INSTALLATION",
+                "title", "Instalação de rascunho", "description", "Rascunho que não pode aparecer na busca."), client, 200);
         refreshIndex();
-        assertThat(searchIds(analystSp, "q=instalacao")).contains(id);               // sem acento
-        assertThat(searchIds(analystSp, "state=MG")).isEmpty();                      // pede UF fora do coverage
-        assertThat(searchIds(analystMg, "q=instalacao")).doesNotContain(id);         // UF forçada a MG
-        assertThat(searchIds(analystMg, "state=SP")).isEmpty();                      // não fura o filtro
-        assertThat(searchIds(admin, "state=SP&priority=HIGH")).contains(id);         // ADMIN vê todas
+        assertThat(searchIds(analystSp, "q=instalacao")).contains(id);
+        assertThat(searchIds(analystSp, "state=MG")).isEmpty();
+        assertThat(searchIds(analystMg, "q=instalacao")).doesNotContain(id);
+        assertThat(searchIds(analystMg, "state=SP")).isEmpty();
+        assertThat(searchIds(admin, "state=SP&priority=HIGH")).contains(id);
+        assertThat(searchIds(admin, "q=rascunho")).isEmpty();
+        assertThat(searchIds(admin, "status=DRAFT")).isEmpty();
 
-        // fluxo do analista: decide antes do start → 409; start → decide
+        // análise
         Map<String, String> approve = Map.of("decision", "APPROVE", "comment", "Documentação conferida, aprovado.");
         call(HttpMethod.POST, analystPath + "/decide", approve, analystSp, 409);
         assertThat(call(HttpMethod.POST, analystPath + "/start", null, analystSp, 200).get("status").asText())
@@ -151,13 +152,21 @@ class SolicitationJourneyIT {
         JsonNode decided = call(HttpMethod.POST, analystPath + "/decide", approve, analystSp, 200);
         assertThat(decided.get("status").asText()).isEqualTo("APPROVED");
 
-        // o cliente vê o resultado; o índice reflete a decisão
         assertThat(call(HttpMethod.GET, base, null, client, 200).at("/review/comment").asText())
                 .isEqualTo("Documentação conferida, aprovado.");
         refreshIndex();
         assertThat(searchIds(analystSp, "status=APPROVED")).contains(id);
 
-        // auditoria: tentativas negadas e sucessos registrados para o recurso
+        // reindex não apaga o índice nem regride documentos
+        call(HttpMethod.POST, "/admin/search/reindex", null, admin, 200);
+        Map<String, Object> properties = (Map<String, Object>) elastic.indexOps(SolicitationDocument.class)
+                .getMapping().get("properties");
+        assertThat(properties.get("status")).isEqualTo(Map.of("type", "keyword"));
+        assertThat(properties.get("state")).isEqualTo(Map.of("type", "keyword"));
+        assertThat(searchIds(analystSp, "status=APPROVED")).contains(id);
+        assertThat(searchIds(admin, "q=rascunho")).isEmpty();
+
+        // auditoria
         JsonNode audit = call(HttpMethod.GET, "/admin/audit-logs?resourceId=" + id + "&size=50", null, admin, 200);
         List<String> entries = audit.get("items").findValuesAsText("action").stream().toList();
         List<String> outcomes = audit.get("items").findValuesAsText("outcome");
@@ -167,8 +176,6 @@ class SolicitationJourneyIT {
         assertThat(audit.get("items").findValuesAsText("errorCode"))
                 .contains("SOLICITATION_INCOMPLETE", "FORBIDDEN", "INVALID_STATUS");
     }
-
-    // ------------------------------------------------------------------ helpers HTTP
 
     private JsonNode call(HttpMethod method, String path, Object body, String token, int expectedStatus) {
         HttpHeaders headers = new HttpHeaders();
@@ -198,7 +205,7 @@ class SolicitationJourneyIT {
         return page.get("items").findValuesAsText("id");
     }
 
-    /** O Elasticsearch é near-real-time (~1s); o refresh torna o teste determinístico. */
+    /** O índice é near-real-time; o refresh evita esperas no teste. */
     private void refreshIndex() {
         elastic.indexOps(SolicitationDocument.class).refresh();
     }

@@ -18,10 +18,6 @@ import com.desafio.atendimento.user.domain.Uf;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 
-/**
- * Adaptador do ViaCEP. Timeouts curtos: o usuário está esperando a resposta do wizard,
- * então é melhor falhar rápido (503) do que prender a thread.
- */
 @Component
 public class ViaCepClient implements CepLookup {
 
@@ -38,7 +34,6 @@ public class ViaCepClient implements CepLookup {
         this.registry = registry;
     }
 
-    /** Métrica {@code cep_lookups_seconds{outcome=found|not_found|unavailable}}: saúde da dependência externa. */
     @Override
     public Optional<CepAddress> lookup(String cep) {
         Timer.Sample sample = Timer.start(registry);
@@ -72,7 +67,7 @@ public class ViaCepClient implements CepLookup {
         }
     }
 
-    /** Contrato do ViaCEP; {@code erro} vem como {@code true} ou {@code "true"} conforme a versão da API. */
+    /** {@code erro} chega como booleano ou string, conforme a versão da API. */
     record ViaCepResponse(String cep, String logradouro, String bairro, String localidade, String uf, String erro) {
 
         boolean notFound() {

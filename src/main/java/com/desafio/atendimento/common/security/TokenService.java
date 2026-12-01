@@ -30,8 +30,7 @@ public class TokenService {
 
     public IssuedToken issue(User user) {
         Instant now = clock.instant();
-        // Coverage de UFs NÃO vai no token: é consultado no banco a cada operação,
-        // então uma mudança feita pelo ADMIN vale imediatamente.
+        // o coverage de UFs não vai no token: é lido do banco a cada operação
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(properties.issuer())
                 .issuedAt(now)

@@ -14,7 +14,6 @@ import com.desafio.atendimento.user.domain.Uf;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** Visão completa da solicitação, agrupada pelas etapas do wizard. Blocos não preenchidos são omitidos. */
 public record SolicitationResponse(
         UUID id,
         UUID clientId,

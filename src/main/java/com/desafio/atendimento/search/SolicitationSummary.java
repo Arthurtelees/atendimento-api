@@ -10,7 +10,6 @@ import com.desafio.atendimento.solicitation.domain.ServiceType;
 import com.desafio.atendimento.solicitation.domain.SolicitationStatus;
 import com.desafio.atendimento.user.domain.Uf;
 
-/** Item da listagem de busca (o detalhe completo fica em GET /analyst/solicitations/{id}). */
 public record SolicitationSummary(
         String id,
         String title,

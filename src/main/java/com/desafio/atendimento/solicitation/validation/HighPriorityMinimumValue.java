@@ -9,7 +9,6 @@ import java.lang.annotation.Target;
 import jakarta.validation.Constraint;
 import jakarta.validation.Payload;
 
-/** Se {@code priority = HIGH}, {@code estimatedValue} deve ser ≥ 100. O erro é reportado no campo estimatedValue. */
 @Documented
 @Constraint(validatedBy = HighPriorityMinimumValueValidator.class)
 @Target(ElementType.TYPE)

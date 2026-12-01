@@ -6,10 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
-/**
- * Validator do Bean Validation usando o {@link Clock} da aplicação, para que
- * {@code @FutureOrPresent} respeite o mesmo relógio do domínio (e seja controlável em testes).
- */
+/** Faz o {@code @FutureOrPresent} usar o mesmo {@link Clock} da aplicação. */
 @Configuration
 public class ValidationConfig {
 

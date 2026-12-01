@@ -23,18 +23,22 @@ services:
       discovery.type: single-node
       xpack.security.enabled: "false"   # ambiente local; em produção, habilitar TLS + auth
       ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      # o índice só nasce com o mapping da aplicação; nunca por escrita implícita
+      action.auto_create_index: "-solicitations*,+*"
     ports:
       - "9200:9200"
     volumes:
       - esdata:/usr/share/elasticsearch/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s || exit 1"]
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' || exit 1"]
       interval: 10s
       timeout: 10s
+      start_period: 30s
       retries: 30
 
   app:
     build: .
+    restart: on-failure
     depends_on:
       postgres:
         condition: service_healthy

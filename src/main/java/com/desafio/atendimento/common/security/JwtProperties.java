@@ -9,7 +9,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Falha no startup se o segredo não for informado ou for curto demais para HS256. */
 @Validated
 @ConfigurationProperties(prefix = "app.security.jwt")
 public record JwtProperties(

@@ -20,14 +20,10 @@ import com.desafio.atendimento.solicitation.domain.SolicitationStatus;
 import com.desafio.atendimento.user.domain.Uf;
 
 /**
- * Modelo de leitura da busca (desnormalizado, separado da entidade JPA).
- * <ul>
- * <li>Texto livre: analyzer {@code pt_folded} (stemmer PT + sem acentos);</li>
- * <li>Filtros: {@code keyword}, para match exato e barato;</li>
- * <li>{@code priorityRank}: ordenar por prioridade alfabeticamente daria HIGH &lt; LOW &lt; MEDIUM.</li>
- * </ul>
+ * {@code priorityRank} existe porque a ordem alfabética de {@link Priority} não é a ordem de negócio.
+ * A versão do documento é a versão JPA (externa): uma escrita mais antiga nunca sobrescreve uma mais nova.
  */
-@Document(indexName = SolicitationDocument.INDEX)
+@Document(indexName = SolicitationDocument.INDEX, versionType = Document.VersionType.EXTERNAL_GTE)
 @Setting(settingPath = "elasticsearch/solicitation-settings.json")
 public record SolicitationDocument(
         @Id String id,

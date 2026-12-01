@@ -26,7 +26,6 @@ import com.desafio.atendimento.solicitation.domain.WizardStep;
 import com.desafio.atendimento.support.TestData;
 import com.desafio.atendimento.user.domain.Uf;
 
-/** Regras das etapas (anotações dos DTOs) com o Validator real e relógio fixo. */
 class SolicitationValidatorTest {
 
     private final SolicitationValidator validator = new SolicitationValidator(TestData.validator());
@@ -152,7 +151,7 @@ class SolicitationValidatorTest {
 
         @Test
         void revalidaRegrasDependentesDoTempo() {
-            // Etapa 3 salva com data válida; o submit acontece 1 ano depois → a data virou passado
+            // etapa 3 salva hoje, submit um ano depois
             Solicitation s = TestData.completeDraft(Uf.SP);
             var aYearLater = new SolicitationValidator(
                     TestData.validator(Clock.offset(TestData.CLOCK, Duration.ofDays(365))));

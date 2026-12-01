@@ -20,7 +20,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-/** Rotas /analyst/** exigem ANALYST ou ADMIN (SecurityConfig); a UF é checada no service. */
 @RestController
 @RequestMapping("/analyst/solicitations")
 @Tag(name = "Analista - Solicitações")

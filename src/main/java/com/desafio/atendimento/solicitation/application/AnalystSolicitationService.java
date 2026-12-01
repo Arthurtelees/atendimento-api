@@ -17,10 +17,6 @@ import com.desafio.atendimento.solicitation.domain.SolicitationChangedEvent.Chan
 import com.desafio.atendimento.solicitation.domain.SolicitationRepository;
 import com.desafio.atendimento.user.domain.User;
 
-/**
- * Casos de uso de quem avalia. Toda operação passa pela {@link ReviewerAccessPolicy} antes de
- * tocar no agregado; as transições de status em si são validadas pela entidade.
- */
 @Service
 public class AnalystSolicitationService {
 
@@ -42,7 +38,6 @@ public class AnalystSolicitationService {
         return loadAccessible(reviewerId, id);
     }
 
-    /** SUBMITTED → IN_REVIEW. Dois analistas ao mesmo tempo: o segundo recebe 409 (lock otimista). */
     @Transactional
     @Audit(action = AuditAction.SOLICITATION_START_REVIEW, resourceId = "#id")
     public Solicitation startReview(UUID reviewerId, UUID id) {
@@ -52,7 +47,6 @@ public class AnalystSolicitationService {
         return s;
     }
 
-    /** IN_REVIEW → APPROVED/REJECTED, com comentário obrigatório. */
     @Transactional
     @Audit(action = AuditAction.SOLICITATION_DECIDE, resourceId = "#id", details = "#decision")
     public Solicitation decide(UUID reviewerId, UUID id, Decision decision, String comment) {

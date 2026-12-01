@@ -40,11 +40,7 @@ public class OpenApiConfig {
     public static final String BEARER = "bearerAuth";
     private static final String PROBLEM_REF = "#/components/schemas/Problem";
 
-    /**
-     * Documenta o formato de erro em todas as operações, sem repetir anotação em cada controller:
-     * registra o schema {@code Problem}, acrescenta 400/401/403/404 conforme a operação e
-     * define o corpo de todo 4xx/5xx declarado nos controllers (409, 422, 503...).
-     */
+    /** Aplica o schema {@code Problem} (RFC 7807) às respostas de erro de todas as operações. */
     @Bean
     public OpenApiCustomizer problemDetailCustomizer() {
         return openApi -> {
@@ -61,8 +57,7 @@ public class OpenApiConfig {
                 if (path.contains("{id}")) {
                     responses.putIfAbsent("404", error("Recurso não encontrado (ou não pertence ao usuário)"));
                 }
-                // Sempre sobrescreve: o springdoc infere o corpo dos @ApiResponse pelo tipo de retorno
-                // do método (o de sucesso), o que estaria errado para 4xx/5xx
+                // o springdoc infere o corpo dos erros a partir do tipo de retorno de sucesso
                 responses.forEach((code, response) -> {
                     if (code.startsWith("4") || code.startsWith("5")) {
                         response.setContent(problemContent());

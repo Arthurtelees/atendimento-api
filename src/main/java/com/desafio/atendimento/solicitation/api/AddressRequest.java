@@ -9,10 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/**
- * Etapa 2. O cliente informa só CEP, número e complemento; rua, bairro, cidade e UF vêm do ViaCEP.
- * {@code street}/{@code neighborhood} só são usados quando o CEP é geral de cidade (ViaCEP sem logradouro).
- */
+/** {@code street} e {@code neighborhood} só são usados quando o ViaCEP não os retorna (CEP geral de cidade). */
 public record AddressRequest(
         @NotBlank(message = "é obrigatório")
         @Pattern(regexp = "^\\d{5}-?\\d{3}$", message = "deve ter 8 dígitos (ex.: 01001-000)")

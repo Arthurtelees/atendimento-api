@@ -23,7 +23,6 @@ import com.desafio.atendimento.user.domain.User;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 
-/** Dados e relógio fixos para testes unitários determinísticos. */
 public final class TestData {
 
     /** 01/12/2026 12:00 em São Paulo. */
@@ -36,7 +35,6 @@ public final class TestData {
     private TestData() {
     }
 
-    /** Validator real do Bean Validation, usando o relógio fixo (@FutureOrPresent). */
     public static Validator validator() {
         return validator(CLOCK);
     }
@@ -57,7 +55,6 @@ public final class TestData {
         return s;
     }
 
-    /** Rascunho com as 3 etapas preenchidas (válidas no relógio fixo). */
     public static Solicitation completeDraft(Uf uf) {
         Solicitation s = draft();
         s.saveBasicData(ServiceType.INSTALLATION, "Instalação de ar", "Instalar split 12000 BTUs na sala.", NOW);

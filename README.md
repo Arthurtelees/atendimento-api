@@ -67,7 +67,7 @@ export BOOTSTRAP_ADMIN_EMAIL=admin@desafio.com BOOTSTRAP_ADMIN_PASSWORD=Admin@12
 | `POST /auth/login` | público | retorna o JWT |
 | `POST /admin/users` | ADMIN | cria ANALYST (exige ≥ 1 UF) ou ADMIN |
 | `PUT /admin/users/{id}/coverage` | ADMIN | redefine as UFs de um analista; vale na hora |
-| `GET /admin/users` | ADMIN | lista paginada (filtro por role) |
+| `GET /admin/users`, `GET /admin/users/{id}` | ADMIN | lista paginada (filtro por role) e detalhe |
 | `POST /solicitations` | CLIENT | cria rascunho (DRAFT, `currentStep` 1) |
 | `PUT /solicitations/{id}/steps/basic-data` | CLIENT dono | etapa 1 |
 | `PUT /solicitations/{id}/steps/address` | CLIENT dono | etapa 2 (consulta o ViaCEP) |
@@ -78,7 +78,7 @@ export BOOTSTRAP_ADMIN_EMAIL=admin@desafio.com BOOTSTRAP_ADMIN_PASSWORD=Admin@12
 | `POST /analyst/solicitations/{id}/start` | ANALYST (UF no coverage), ADMIN | SUBMITTED → IN_REVIEW |
 | `POST /analyst/solicitations/{id}/decide` | ANALYST (UF no coverage), ADMIN | IN_REVIEW → APPROVED/REJECTED, comentário de 10 a 1000 caracteres |
 | `GET /analyst/solicitations/search` | ANALYST, ADMIN | busca no Elasticsearch; resposta `{items, page, size, total, totalPages}` |
-| `POST /admin/search/reindex` | ADMIN | recria o índice a partir do PostgreSQL |
+| `POST /admin/search/reindex` | ADMIN | regrava o índice a partir do PostgreSQL |
 | `GET /admin/audit-logs` | ADMIN | trilha de auditoria com filtros |
 | `GET /actuator/prometheus` | ADMIN | métricas |
 
@@ -172,7 +172,11 @@ cadeia de filtros do Spring Security:
      coverage retorna lista vazia, nunca "sem filtro".
    - **O coverage não vai no JWT:** é lido do banco a cada operação, então remover uma UF ou desativar
      um usuário vale na hora, sem esperar o token expirar.
-   - Rascunhos são privados do cliente: não aparecem para analista nem para admin.
+   - Rascunhos são privados do cliente: não aparecem para analista nem para admin. Na busca, a exclusão
+     é uma allow-list de status (`SUBMITTED`, `IN_REVIEW`, `APPROVED`, `REJECTED`), e não um "exceto
+     DRAFT": se o mapping do índice estiver errado, a busca falha fechada em vez de expor rascunhos.
+   - As rotas `/solicitations/**` são exclusivas do CLIENT dono. O ADMIN atua como avaliador (todas as
+     UFs) e na gestão de usuários, mas não opera o wizard em nome do cliente.
 
 Outros cuidados: BCrypt; senha de 8 a 72 caracteres (o BCrypt ignora o que passa de 72 bytes); login
 com **tempo constante**, que não revela se o e-mail existe; JWT validado por assinatura, expiração e
@@ -185,6 +189,10 @@ concorrentes.
   submeter, iniciar análise e decidir. Um rollback nunca chega ao índice. Se o ES falhar, a escrita do
   usuário não falha: o erro é logado, vira métrica (`search_index_failures_total`) e
   `POST /admin/search/reindex` recompõe o índice a partir do PostgreSQL.
+- **Versão externa:** cada documento é gravado com a versão JPA (`@Version`) e `version_type=external_gte`.
+  Uma escrita mais antiga (de outra transação, ou do reindex concorrente) nunca sobrescreve uma mais nova.
+- **Reindex sem apagar o índice:** regrava todos os documentos, sem janela vazia. O índice só é criado
+  pela aplicação, com o mapping dela; no compose, `action.auto_create_index` impede a criação implícita.
 - **Analyzer em português** (stemmer + `asciifolding`): `instalacao` encontra "Instalação".
   `multi_match` com `fuzziness: AUTO` (tolera erro de digitação) e pesos `title^3`, `city^2`.
 - **Texto em `must`** (influencia a relevância) e **demais critérios em `filter`** (sem score e
@@ -217,7 +225,8 @@ usam apenas enums, nunca ids, para não explodir o número de séries no Prometh
   auditoria (via `AspectJProxyFactory`).
 - **Integração** (`SolicitationJourneyIT`): PostgreSQL e Elasticsearch **reais** via Testcontainers,
   com o ViaCEP substituído por um stub. Percorre a jornada HTTP completa: cadastro → etapas → submit →
-  start → decide → busca com UF forçada → auditoria, conferindo 403, 404, 409 e 422.
+  start → decide → busca com UF forçada → reindex → auditoria, conferindo 403, 404, 409 e 422,
+  que rascunhos não aparecem na busca e que o reindex preserva o mapping.
 
 ---
 
@@ -225,8 +234,8 @@ usam apenas enums, nunca ids, para não explodir o número de séries no Prometh
 
 - **Busca quase em tempo real:** o ES torna uma alteração visível em ~1s. Para "ler o que acabou de
   escrever", o caminho é o `GET` por id, que vem do PostgreSQL.
-- **Reindex apaga e recria o índice**, o que deixa uma janela vazia. Em produção: indexar num índice
-  novo e trocar um alias.
+- **Mudança de mapping exige um índice novo.** O reindex atual regrava documentos, mas não migra o
+  mapping. Em produção: índice versionado atrás de um alias, com troca atômica.
 - **Indexação síncrona após o commit:** é simples e dá consistência rápida, mas acrescenta a latência
   do ES à requisição. Com volume alto: outbox + consumidor assíncrono.
 - **`dateFrom`/`dateTo` filtram pela data de criação.** O enunciado não especifica qual data.

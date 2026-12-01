@@ -1,6 +1,5 @@
 package com.desafio.atendimento.common.validation;
 
-/** Normalização de texto aplicada nos construtores dos DTOs, antes do Bean Validation. */
 public final class Trim {
 
     private Trim() {

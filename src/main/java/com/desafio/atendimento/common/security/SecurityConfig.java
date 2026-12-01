@@ -26,13 +26,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
 /**
- * API stateless com JWT (HS256) validado pelo resource server nativo do Spring Security.
- * <p>
- * Autorização em camadas:
- * <ol>
- * <li><b>Role</b>: aqui, por prefixo de rota (defesa de borda);</li>
- * <li><b>Dono</b> e <b>coverage de UF</b>: nos services, pois dependem do recurso carregado.</li>
- * </ol>
+ * Aqui só se verifica a role, por rota. Dono e coverage de UF são verificados nos services,
+ * pois dependem do recurso carregado.
  */
 @Configuration
 public class SecurityConfig {
@@ -41,7 +36,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, ProblemDetailSecurityHandler problemHandler)
             throws Exception {
         http
-                // CSRF não se aplica: não há cookie de sessão, o token vai no header Authorization
+                // sem cookie de sessão: o token vai no header, então CSRF não se aplica
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -79,7 +74,6 @@ public class SecurityConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey(properties))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        // exp/nbf (padrão) + issuer
         decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.issuer()));
         return decoder;
     }

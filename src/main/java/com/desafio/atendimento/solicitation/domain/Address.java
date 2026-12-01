@@ -10,7 +10,6 @@ import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 
-/** Value object imutável do endereço (etapa 2). Rua/bairro/cidade/UF vêm do ViaCEP. */
 @Embeddable
 public class Address {
 

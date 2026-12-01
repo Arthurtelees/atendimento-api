@@ -14,7 +14,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Registro imutável (sem setters): auditoria é append-only. */
 @Entity
 @Table(name = "audit_logs")
 public class AuditLog {

@@ -12,7 +12,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Criação de usuário interno (ANALYST/ADMIN) por um ADMIN. */
 public record CreateUserRequest(
         @NotBlank(message = "é obrigatório") @Size(min = 2, max = 120, message = "deve ter entre 2 e 120 caracteres")
         String name,

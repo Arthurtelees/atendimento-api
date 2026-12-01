@@ -10,14 +10,9 @@ import com.desafio.atendimento.common.exception.ValidationException;
 import co.elastic.clients.elasticsearch._types.SortOptions;
 import co.elastic.clients.elasticsearch._types.SortOrder;
 
-/**
- * Ordenação da busca no formato {@code campo,direção} (ex.: {@code priority,desc}).
- * Whitelist: o nome público nunca é repassado cru ao Elasticsearch (ordenar por campo {@code text}
- * daria erro 500, e a API não deve expor o mapping interno).
- */
+/** Ordenação {@code campo[,asc|desc]} restrita a uma whitelist: o nome recebido nunca é repassado ao Elasticsearch. */
 public final class SearchSort {
 
-    /** Nome público → campo no índice. */
     private static final Map<String, String> FIELDS = Map.of(
             "createdAt", "createdAt",
             "updatedAt", "updatedAt",
@@ -31,10 +26,6 @@ public final class SearchSort {
     private SearchSort() {
     }
 
-    /**
-     * @param sort  valor do parâmetro (pode ser nulo)
-     * @param hasQ  se há busca textual: o padrão passa a ser relevância
-     */
     public static List<SortOptions> parse(String sort, boolean hasQ) {
         if (sort == null || sort.isBlank()) {
             return hasQ ? List.of(score(), field("createdAt", SortOrder.Desc)) : List.of(field("createdAt", SortOrder.Desc));
@@ -53,7 +44,7 @@ public final class SearchSort {
             };
         }
         SortOptions primary = "_score".equals(field) ? score() : field(field, order);
-        // desempate estável para a paginação não "pular" itens com o mesmo valor
+        // desempate estável para a paginação
         return List.of(primary, field("createdAt", SortOrder.Desc));
     }
 
@@ -62,7 +53,6 @@ public final class SearchSort {
     }
 
     private static SortOptions field(String name, SortOrder order) {
-        // missing=_last: solicitações sem o campo (ex.: sem data preferida) vão para o fim em qualquer direção
         return SortOptions.of(s -> s.field(f -> f.field(name).order(order).missing("_last")));
     }
 

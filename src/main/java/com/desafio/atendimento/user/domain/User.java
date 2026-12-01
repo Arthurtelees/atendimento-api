@@ -48,7 +48,7 @@ public class User {
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_coverage_ufs", joinColumns = @JoinColumn(name = "user_id"))
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.CHAR) // coluna CHAR(2) na migration
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "uf", length = 2, nullable = false)
     private Set<Uf> coverageUfs = new HashSet<>();
 
@@ -71,12 +71,10 @@ public class User {
         replaceCoverageInternal(coverage);
     }
 
-    /** CLIENT: criado via auto-cadastro, sem coverage. */
     public static User newClient(String name, String email, String passwordHash, Instant now) {
         return new User(name, email, passwordHash, Role.CLIENT, Set.of(), now);
     }
 
-    /** ANALYST/ADMIN: criados apenas por um ADMIN. ANALYST exige ao menos uma UF. */
     public static User newStaff(String name, String email, String passwordHash, Role role, Set<Uf> coverage,
             Instant now) {
         if (role == Role.CLIENT) {
@@ -103,7 +101,6 @@ public class User {
         }
     }
 
-    /** ADMIN cobre todas as UFs; ANALYST apenas as do seu coverage; CLIENT nenhuma. */
     public boolean covers(Uf uf) {
         return switch (role) {
             case ADMIN -> true;

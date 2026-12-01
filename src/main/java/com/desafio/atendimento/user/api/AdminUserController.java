@@ -52,6 +52,12 @@ public class AdminUserController {
         return ResponseEntity.created(URI.create("/admin/users/" + body.id())).body(body);
     }
 
+    @GetMapping("/{id}")
+    @Operation(summary = "Detalha um usuário")
+    public UserResponse get(@PathVariable UUID id) {
+        return UserResponse.from(service.get(id));
+    }
+
     @PutMapping("/{id}/coverage")
     @Operation(summary = "Define as UFs atendidas por um ANALYST")
     @ApiResponses({

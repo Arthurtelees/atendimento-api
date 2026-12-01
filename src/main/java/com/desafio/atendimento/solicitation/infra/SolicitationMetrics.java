@@ -13,20 +13,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 
-/**
- * Métricas de negócio, alimentadas pelos mesmos eventos da indexação e só após o commit:
- * contam o que de fato aconteceu, não tentativas que sofreram rollback.
- * <p>
- * Tags de baixa cardinalidade (enums: tipo, prioridade, UF, decisão). Nunca ids, para não explodir
- * o número de séries no Prometheus.
- * <ul>
- * <li>{@code solicitations_drafts_total}: rascunhos criados</li>
- * <li>{@code solicitations_submitted_total{service_type, priority, state}}</li>
- * <li>{@code solicitations_review_started_total{state}}</li>
- * <li>{@code solicitations_decided_total{decision, service_type, state}}</li>
- * <li>{@code solicitations_decision_lead_time_seconds{decision}}: do submit até a decisão</li>
- * </ul>
- */
+/** Alimentadas após o commit. Tags apenas com enums, para manter baixa a cardinalidade. */
 @Component
 public class SolicitationMetrics {
 
@@ -35,7 +22,7 @@ public class SolicitationMetrics {
 
     public SolicitationMetrics(MeterRegistry registry) {
         this.registry = registry;
-        // Não usar o sufixo ".created": o Prometheus (OpenMetrics) o reserva e o remove do nome
+        // sem sufixo ".created": o OpenMetrics o reserva e o remove do nome do contador
         this.created = Counter.builder("solicitations.drafts")
                 .description("Rascunhos criados")
                 .register(registry);
@@ -58,7 +45,7 @@ public class SolicitationMetrics {
                     .register(registry).increment();
             case DECIDED -> recordDecision(s);
             case STEP_SAVED -> {
-                // etapas salvas não viram métrica de negócio (o volume já aparece em http_server_requests)
+                // coberto por http_server_requests
             }
         }
     }

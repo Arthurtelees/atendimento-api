@@ -1,18 +1,21 @@
 package com.desafio.atendimento.audit;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
+import jakarta.persistence.criteria.Predicate;
+
 public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSpecificationExecutor<AuditLog> {
 
-    /** Filtros opcionais combinados com AND; parâmetro nulo = sem filtro. */
     static Specification<AuditLog> filter(AuditAction action, String resourceId, UUID actorId,
             AuditLog.Outcome outcome) {
         return (root, query, cb) -> {
-            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            List<Predicate> predicates = new ArrayList<>();
             if (action != null) {
                 predicates.add(cb.equal(root.get("action"), action));
             }
@@ -25,7 +28,7 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSp
             if (outcome != null) {
                 predicates.add(cb.equal(root.get("outcome"), outcome));
             }
-            return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+            return cb.and(predicates.toArray(Predicate[]::new));
         };
     }
 }

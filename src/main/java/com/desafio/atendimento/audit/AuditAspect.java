@@ -28,11 +28,8 @@ import com.desafio.atendimento.common.security.CurrentUser;
 import com.desafio.atendimento.common.security.CurrentUserProvider;
 
 /**
- * Registra em {@code audit_logs} cada execução de método anotado com {@link Audit}.
- * <p>
- * <b>Ordem</b>: roda POR FORA do {@code @Transactional} (precedência maior que o interceptor de
- * transação). Assim, SUCCESS só é gravado depois do commit; uma falha no flush/commit
- * (ex.: lock otimista) é registrada corretamente como FAILURE.
+ * Executa por fora da transação: SUCCESS só é gravado após o commit e falhas no commit
+ * (ex.: lock otimista) são registradas como FAILURE.
  */
 @Aspect
 @Component
@@ -81,16 +78,11 @@ public class AuditAspect {
                     evaluate(audit.details(), ctx));
             writer.write(entry);
         } catch (RuntimeException e) {
-            // Auditoria nunca muda o resultado da operação de negócio (nem mascara a exceção original)
+            // a auditoria nunca altera o resultado nem mascara a exceção original
             log.error("Falha ao registrar auditoria de {} ({}): {}", audit.action(), outcome, e.toString());
         }
     }
 
-    /**
-     * Contexto SpEL restrito (sem acesso a tipos, construtores ou beans): só leitura de
-     * propriedades e métodos dos argumentos. As expressões vêm de anotações no código,
-     * mas o princípio de menor privilégio vale igual.
-     */
     private SimpleEvaluationContext context(ProceedingJoinPoint pjp, Object result) {
         SimpleEvaluationContext ctx = SimpleEvaluationContext.forReadOnlyDataBinding().withInstanceMethods().build();
         Method method = ((MethodSignature) pjp.getSignature()).getMethod();

@@ -16,7 +16,7 @@ public class HighPriorityMinimumValueValidator
     @Override
     public boolean isValid(ConfirmationRequest value, ConstraintValidatorContext context) {
         if (value == null || value.priority() != Priority.HIGH || value.estimatedValue() == null) {
-            return true; // campos ausentes são reportados pelas próprias constraints (@NotNull)
+            return true; // ausência é reportada pelo @NotNull
         }
         if (value.estimatedValue().compareTo(HIGH_PRIORITY_MINIMUM) >= 0) {
             return true;

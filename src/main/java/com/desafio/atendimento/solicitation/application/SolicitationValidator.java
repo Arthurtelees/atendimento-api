@@ -19,12 +19,8 @@ import com.desafio.atendimento.solicitation.domain.WizardStep;
 import jakarta.validation.Validator;
 
 /**
- * Aplica as regras de cada etapa. As regras vivem nas anotações dos DTOs (fonte única):
- * <ul>
- * <li>ao salvar uma etapa, valida o DTO recebido;</li>
- * <li>no submit, reconstrói os 3 DTOs a partir do estado salvo e valida todos de novo.
- * Isso pega também regras que dependem do tempo (a data preferida pode ter virado passado).</li>
- * </ul>
+ * As regras ficam nas anotações dos DTOs das etapas. No submit, as etapas são reconstruídas
+ * a partir do estado salvo e revalidadas, o que inclui regras dependentes do tempo.
  */
 @Component
 public class SolicitationValidator {
@@ -39,7 +35,6 @@ public class SolicitationValidator {
         this.validator = validator;
     }
 
-    /** Valida uma etapa isolada; lança 400 com os erros marcados com o número da etapa. */
     public void validateStep(WizardStep step, Object stepRequest) {
         List<ApiFieldError> errors = errorsOf(step, stepRequest);
         if (!errors.isEmpty()) {
@@ -47,7 +42,6 @@ public class SolicitationValidator {
         }
     }
 
-    /** Validação completa do submit: todas as etapas, erros agrupados por etapa. */
     public void validateForSubmit(Solicitation solicitation) {
         List<ApiFieldError> errors = new ArrayList<>();
         errors.addAll(errorsOf(WizardStep.BASIC_DATA, BasicDataRequest.from(solicitation)));

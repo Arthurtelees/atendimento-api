@@ -5,22 +5,17 @@ import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import com.desafio.atendimento.user.domain.Role;
 import com.desafio.atendimento.user.domain.User;
 import com.desafio.atendimento.user.domain.UserRepository;
 
-/**
- * Cria o primeiro ADMIN a partir de variáveis de ambiente, apenas se ainda não existir nenhum.
- * Evita senha fixa em migration/código-fonte.
- */
+/** Cria o primeiro ADMIN a partir de variáveis de ambiente, se ainda não houver nenhum. */
 @Component
 public class AdminBootstrap implements ApplicationRunner {
 
@@ -29,20 +24,14 @@ public class AdminBootstrap implements ApplicationRunner {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
-    private final String name;
-    private final String email;
-    private final String password;
+    private final BootstrapAdminProperties admin;
 
     public AdminBootstrap(UserRepository users, PasswordEncoder passwordEncoder, Clock clock,
-            @Value("${app.bootstrap-admin.name}") String name,
-            @Value("${app.bootstrap-admin.email:}") String email,
-            @Value("${app.bootstrap-admin.password:}") String password) {
+            BootstrapAdminProperties admin) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
-        this.name = name;
-        this.email = email;
-        this.password = password;
+        this.admin = admin;
     }
 
     @Override
@@ -51,12 +40,12 @@ public class AdminBootstrap implements ApplicationRunner {
         if (users.existsByRole(Role.ADMIN)) {
             return;
         }
-        if (!StringUtils.hasText(email) || !StringUtils.hasText(password)) {
+        if (!admin.isConfigured()) {
             log.warn("Nenhum ADMIN cadastrado e BOOTSTRAP_ADMIN_EMAIL/PASSWORD não informados.");
             return;
         }
-        users.save(User.newStaff(name, email, passwordEncoder.encode(password), Role.ADMIN, Set.of(),
-                clock.instant()));
-        log.info("ADMIN inicial criado: {}", email);
+        users.save(User.newStaff(admin.name(), admin.email(), passwordEncoder.encode(admin.password()), Role.ADMIN,
+                Set.of(), clock.instant()));
+        log.info("ADMIN inicial criado: {}", admin.email());
     }
 }

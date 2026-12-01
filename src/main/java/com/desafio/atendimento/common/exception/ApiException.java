@@ -5,10 +5,7 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 
-/**
- * Base das exceções de negócio. Cada subclasse define status HTTP e um código estável
- * (campo {@code code} do ProblemDetail) que o cliente da API pode tratar programaticamente.
- */
+/** Exceção mapeada para ProblemDetail com status HTTP e {@code code} estável. */
 public abstract class ApiException extends RuntimeException {
 
     private final HttpStatus status;
@@ -38,7 +35,6 @@ public abstract class ApiException extends RuntimeException {
         return errors;
     }
 
-    /** Propriedades extras incluídas no ProblemDetail (ex.: {@code incompleteSteps}). */
     public Map<String, Object> getProperties() {
         return Map.of();
     }

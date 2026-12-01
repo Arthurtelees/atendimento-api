@@ -30,9 +30,8 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
- * Wizard do CLIENT. Os corpos das etapas NÃO usam {@code @Valid}: a validação é feita no service
- * pelo {@code SolicitationValidator}, para que os erros saiam marcados com o número da etapa
- * e depois de checar dono e status (não faz sentido validar um rascunho que não pode ser editado).
+ * As etapas não usam {@code @Valid}: o service valida depois de checar dono e status,
+ * marcando cada erro com o número da etapa.
  */
 @RestController
 @RequestMapping("/solicitations")

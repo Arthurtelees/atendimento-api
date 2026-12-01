@@ -8,9 +8,6 @@ import java.util.stream.Collectors;
 import com.desafio.atendimento.common.exception.ApiFieldError;
 import com.desafio.atendimento.common.exception.BusinessRuleException;
 
-/**
- * Submit recusado: o corpo diz quais etapas ({@code incompleteSteps}) e quais campos ({@code errors}) faltam.
- */
 public class IncompleteSolicitationException extends BusinessRuleException {
 
     private final SortedSet<Integer> incompleteSteps;

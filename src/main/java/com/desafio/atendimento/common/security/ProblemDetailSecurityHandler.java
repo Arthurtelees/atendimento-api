@@ -19,10 +19,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/**
- * 401/403 gerados na cadeia de filtros (antes do controller) no mesmo
- * formato ProblemDetail usado pelo {@link GlobalExceptionHandler}.
- */
+/** 401/403 da cadeia de filtros no mesmo formato do {@link GlobalExceptionHandler}. */
 @Component
 public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 

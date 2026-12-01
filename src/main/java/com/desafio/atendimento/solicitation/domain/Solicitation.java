@@ -22,12 +22,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
-/**
- * Agregado raiz. Guarda a máquina de estados e as regras de transição; os services só orquestram.
- * <p>
- * Validação de <i>formato</i> dos dados de cada etapa fica nos DTOs (Bean Validation) e é reaplicada
- * no submit pelo {@code SolicitationValidator}; aqui ficam as invariantes de <i>estado</i>.
- */
 @Entity
 @Table(name = "solicitations")
 public class Solicitation {
@@ -47,7 +41,6 @@ public class Solicitation {
     @Column(name = "current_step", nullable = false)
     private int currentStep;
 
-    // ---- etapa 1
     @Enumerated(EnumType.STRING)
     @Column(name = "service_type", length = 20)
     private ServiceType serviceType;
@@ -58,11 +51,9 @@ public class Solicitation {
     @Column(length = 1000)
     private String description;
 
-    // ---- etapa 2
     @Embedded
     private Address address;
 
-    // ---- etapa 3
     @Enumerated(EnumType.STRING)
     @Column(length = 10)
     private Priority priority;
@@ -76,7 +67,6 @@ public class Solicitation {
     @Column(name = "terms_accepted", nullable = false)
     private boolean termsAccepted;
 
-    // ---- análise
     @Column(name = "submitted_at")
     private Instant submittedAt;
 
@@ -98,7 +88,6 @@ public class Solicitation {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    /** Lock otimista: duas abas salvando a mesma etapa não se sobrescrevem silenciosamente. */
     @Version
     private long version;
 
@@ -115,8 +104,6 @@ public class Solicitation {
         s.updatedAt = now;
         return s;
     }
-
-    // ------------------------------------------------------------------ wizard (somente DRAFT)
 
     public void saveBasicData(ServiceType serviceType, String title, String description, Instant now) {
         beginStep(WizardStep.BASIC_DATA);
@@ -142,10 +129,6 @@ public class Solicitation {
         completeStep(WizardStep.CONFIRMATION, now);
     }
 
-    /**
-     * Garante que a etapa pode ser salva: rascunho e etapa já liberada (wizard sequencial).
-     * Etapas anteriores podem ser reeditadas a qualquer momento enquanto DRAFT.
-     */
     public void beginStep(WizardStep step) {
         requireStatus(SolicitationStatus.DRAFT, "editar");
         if (step.number() > currentStep) {
@@ -155,14 +138,12 @@ public class Solicitation {
     }
 
     private void completeStep(WizardStep step, Instant now) {
-        // Reeditar uma etapa anterior não faz o wizard "voltar"
+        // reeditar uma etapa anterior não faz o wizard voltar
         currentStep = Math.max(currentStep, step.number() + 1);
         updatedAt = now;
     }
 
-    // ------------------------------------------------------------------ transições de status
-
-    /** Chamado após a validação completa (todas as etapas) feita pelo service. */
+    /** Pressupõe a validação completa feita pelo service. */
     public void submit(Instant now) {
         requireStatus(SolicitationStatus.DRAFT, "submeter");
         status = SolicitationStatus.SUBMITTED;
@@ -199,8 +180,6 @@ public class Solicitation {
     public boolean isOwnedBy(UUID userId) {
         return clientId.equals(userId);
     }
-
-    // ------------------------------------------------------------------ getters
 
     public UUID getId() {
         return id;

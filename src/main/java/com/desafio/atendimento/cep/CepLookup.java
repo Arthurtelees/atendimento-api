@@ -2,10 +2,6 @@ package com.desafio.atendimento.cep;
 
 import java.util.Optional;
 
-/**
- * Porta de consulta de CEP. O domínio depende desta abstração, não do ViaCEP (DIP):
- * trocar de provedor ou simular em teste não afeta o service.
- */
 public interface CepLookup {
 
     /**

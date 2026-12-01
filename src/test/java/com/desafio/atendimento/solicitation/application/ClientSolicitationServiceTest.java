@@ -34,7 +34,6 @@ import com.desafio.atendimento.solicitation.domain.ServiceType;
 import com.desafio.atendimento.support.TestData;
 import com.desafio.atendimento.user.domain.Uf;
 
-/** Orquestração do service: dono, ViaCEP, validação e publicação de eventos (colaboradores mockados). */
 class ClientSolicitationServiceTest {
 
     private final SolicitationRepository repository = mock(SolicitationRepository.class);
@@ -151,8 +150,6 @@ class ClientSolicitationServiceTest {
         assertThat(s.getStatus()).isEqualTo(SolicitationStatus.SUBMITTED);
         assertThat(publishedType()).isEqualTo(ChangeType.SUBMITTED);
     }
-
-    // ---------------------------------------------------------------- helpers
 
     private Solicitation draftOnStep2() {
         Solicitation s = TestData.draft();

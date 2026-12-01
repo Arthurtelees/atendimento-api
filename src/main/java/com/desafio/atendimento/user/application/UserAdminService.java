@@ -23,7 +23,6 @@ import com.desafio.atendimento.user.domain.Uf;
 import com.desafio.atendimento.user.domain.User;
 import com.desafio.atendimento.user.domain.UserRepository;
 
-/** Gestão de usuários internos (ANALYST/ADMIN). Acessível apenas a ADMIN. */
 @Service
 public class UserAdminService {
 
@@ -63,6 +62,11 @@ public class UserAdminService {
         }
         user.replaceCoverage(ufs);
         return user;
+    }
+
+    @Transactional(readOnly = true)
+    public User get(UUID id) {
+        return users.findById(id).orElseThrow(() -> new NotFoundException("Usuário", id));
     }
 
     @Transactional(readOnly = true)

@@ -1,7 +1,6 @@
 package com.desafio.atendimento.auth.api;
 
-import java.net.URI;
-
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,8 +36,7 @@ public class AuthController {
             @ApiResponse(responseCode = "201", description = "CLIENT criado"),
             @ApiResponse(responseCode = "409", description = "E-mail já cadastrado") })
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
-        UserResponse body = UserResponse.from(authService.register(request));
-        return ResponseEntity.created(URI.create("/users/" + body.id())).body(body);
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(authService.register(request)));
     }
 
     @PostMapping("/login")
