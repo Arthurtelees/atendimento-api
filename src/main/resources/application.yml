@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: solicitacoes-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/solicitacoes}
+    username: ${DB_USER:app}
+    password: ${DB_PASSWORD:app}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate      # schema é responsabilidade do Flyway
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  elasticsearch:
+    uris: ${ES_URIS:http://localhost:9200}
+  jackson:
+    time-zone: UTC
+    default-property-inclusion: non_null
+
+server:
+  error:
+    include-stacktrace: never
+
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      issuer: solicitacoes-api
+      expiration: ${JWT_EXPIRATION:PT1H}
+  bootstrap-admin:
+    name: Administrador
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  viacep:
+    base-url: ${VIACEP_URL:https://viacep.com.br/ws}
+    connect-timeout: 2s
+    read-timeout: 3s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
