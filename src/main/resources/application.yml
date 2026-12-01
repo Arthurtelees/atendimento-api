@@ -20,6 +20,8 @@ spring:
   jackson:
     time-zone: UTC
     default-property-inclusion: non_null
+    mapper:
+      accept-case-insensitive-enums: true   # "sp" e "SP" são aceitos
 
 server:
   error:

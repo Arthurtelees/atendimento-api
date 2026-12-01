@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -26,6 +27,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 
@@ -62,6 +64,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
         return problem(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Parâmetro inválido.",
                 List.of(ApiFieldError.of(ex.getName(), message)));
+    }
+
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ProblemDetail handleInvalidSort(PropertyReferenceException ex) {
+        return problem(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Parâmetro de ordenação inválido.",
+                List.of(ApiFieldError.of("sort", "propriedade desconhecida: " + ex.getPropertyName())));
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -125,14 +133,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<ApiFieldError> errors = List.of();
         if (ex.getCause() instanceof InvalidFormatException ife && !ife.getPath().isEmpty()) {
-            String field = ife.getPath().getLast().getFieldName();
+            String field = jsonPath(ife.getPath());
             String message = "Valor inválido: '%s'.".formatted(ife.getValue());
             if (ife.getTargetType() != null && ife.getTargetType().isEnum()) {
                 message += " Valores aceitos: " + Arrays.toString(ife.getTargetType().getEnumConstants());
             }
             errors = List.of(ApiFieldError.of(field, message));
         } else if (ex.getCause() instanceof MismatchedInputException mie && !mie.getPath().isEmpty()) {
-            errors = List.of(ApiFieldError.of(mie.getPath().getLast().getFieldName(), "Tipo de valor inválido."));
+            errors = List.of(ApiFieldError.of(jsonPath(mie.getPath()), "Tipo de valor inválido."));
         }
         return ResponseEntity.badRequest().body(problem(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST",
                 "Corpo da requisição ausente ou malformado.", errors));
@@ -158,6 +166,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             pd.setProperty("errors", errors);
         }
         return pd;
+    }
+
+    /** Caminho legível do campo no JSON, ex.: {@code coverageUfs[0]} ou {@code address.number}. */
+    private static String jsonPath(List<JsonMappingException.Reference> path) {
+        StringBuilder sb = new StringBuilder();
+        for (JsonMappingException.Reference ref : path) {
+            if (ref.getFieldName() != null) {
+                sb.append(sb.isEmpty() ? "" : ".").append(ref.getFieldName());
+            } else if (ref.getIndex() >= 0) {
+                sb.append('[').append(ref.getIndex()).append(']');
+            }
+        }
+        return sb.toString();
     }
 
     private static String lastNode(String path) {
