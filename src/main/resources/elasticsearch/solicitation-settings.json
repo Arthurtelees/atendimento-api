@@ -1,0 +1,18 @@
+{
+  "analysis": {
+    "filter": {
+      "pt_stop": { "type": "stop", "stopwords": "_brazilian_" },
+      "pt_stemmer": { "type": "stemmer", "language": "brazilian" }
+    },
+    "normalizer": {
+      "folded": { "type": "custom", "filter": ["lowercase", "asciifolding"] }
+    },
+    "analyzer": {
+      "pt_folded": {
+        "type": "custom",
+        "tokenizer": "standard",
+        "filter": ["lowercase", "pt_stop", "asciifolding", "pt_stemmer"]
+      }
+    }
+  }
+}

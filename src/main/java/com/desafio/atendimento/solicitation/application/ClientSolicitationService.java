@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import com.desafio.atendimento.solicitation.api.BasicDataRequest;
 import com.desafio.atendimento.solicitation.api.ConfirmationRequest;
 import com.desafio.atendimento.solicitation.domain.Address;
 import com.desafio.atendimento.solicitation.domain.Solicitation;
+import com.desafio.atendimento.solicitation.domain.SolicitationChangedEvent;
 import com.desafio.atendimento.solicitation.domain.SolicitationRepository;
 import com.desafio.atendimento.solicitation.domain.SolicitationStatus;
 import com.desafio.atendimento.solicitation.domain.WizardStep;
@@ -37,18 +39,20 @@ public class ClientSolicitationService {
     private final SolicitationValidator validator;
     private final CepLookup cepLookup;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public ClientSolicitationService(SolicitationRepository solicitations, SolicitationValidator validator,
-            CepLookup cepLookup, Clock clock) {
+            CepLookup cepLookup, Clock clock, ApplicationEventPublisher events) {
         this.solicitations = solicitations;
         this.validator = validator;
         this.cepLookup = cepLookup;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional
     public Solicitation createDraft(UUID clientId) {
-        return solicitations.save(Solicitation.newDraft(clientId, clock.instant()));
+        return changed(solicitations.save(Solicitation.newDraft(clientId, clock.instant())));
     }
 
     @Transactional
@@ -57,7 +61,7 @@ public class ClientSolicitationService {
         s.beginStep(WizardStep.BASIC_DATA);
         validator.validateStep(WizardStep.BASIC_DATA, request);
         s.saveBasicData(request.serviceType(), request.title(), request.description(), clock.instant());
-        return s;
+        return changed(s);
     }
 
     /**
@@ -91,7 +95,7 @@ public class ClientSolicitationService {
         Address address = new Address(found.cep(), street, neighborhood, found.city(), found.state(),
                 request.number(), request.complement());
         s.saveAddress(address, clock.instant());
-        return s;
+        return changed(s);
     }
 
     @Transactional
@@ -101,7 +105,7 @@ public class ClientSolicitationService {
         validator.validateStep(WizardStep.CONFIRMATION, request);
         s.saveConfirmation(request.priority(), request.preferredDate(), request.estimatedValue(),
                 request.termsAccepted(), clock.instant());
-        return s;
+        return changed(s);
     }
 
     @Transactional
@@ -111,7 +115,7 @@ public class ClientSolicitationService {
             validator.validateForSubmit(s);
         }
         s.submit(clock.instant()); // garante a transição (status != DRAFT → 409)
-        return s;
+        return changed(s);
     }
 
     @Transactional(readOnly = true)
@@ -129,6 +133,12 @@ public class ClientSolicitationService {
     private Solicitation findOwned(UUID clientId, UUID id) {
         return solicitations.findByIdAndClientId(id, clientId)
                 .orElseThrow(() -> new NotFoundException("Solicitação", id));
+    }
+
+    /** Publica a mudança; a indexação só acontece se a transação for commitada. */
+    private Solicitation changed(Solicitation s) {
+        events.publishEvent(new SolicitationChangedEvent(s));
+        return s;
     }
 
     private static String firstNonBlank(String preferred, String fallback) {

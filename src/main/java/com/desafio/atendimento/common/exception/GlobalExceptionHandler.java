@@ -3,10 +3,12 @@ package com.desafio.atendimento.common.exception;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.ResolvableType;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.mapping.PropertyReferenceException;
@@ -61,6 +63,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         String message = "Valor inválido: '%s'.".formatted(ex.getValue());
         Class<?> type = ex.getRequiredType();
+        if (type != null && Collection.class.isAssignableFrom(type)) {
+            // Set<Uf>, List<Status>...: as opções vêm do tipo do elemento
+            type = ResolvableType.forMethodParameter(ex.getParameter()).asCollection().resolveGeneric(0);
+        }
         if (type != null && type.isEnum()) {
             message += " Valores aceitos: " + Arrays.toString(type.getEnumConstants());
         }
