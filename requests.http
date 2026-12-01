@@ -1,0 +1,197 @@
+###############################################################################
+# Jornada completa da API — extensão "REST Client" (VS Code)
+# Execute os blocos em ordem ("Send Request"): tokens e ids são capturados
+# das respostas anteriores. Pré-requisito: docker compose up --build
+###############################################################################
+
+@baseUrl = http://localhost:8080
+
+### ===== 1. ADMIN (criado no startup a partir de BOOTSTRAP_ADMIN_*) =====
+
+# @name admin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@desafio.com", "password": "Admin@12345" }
+
+### Cria ANALYST que cobre SP e RJ
+POST {{baseUrl}}/admin/users
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "name": "Ana Analista", "email": "ana@desafio.com", "password": "Senha123",
+  "role": "ANALYST", "coverageUfs": ["SP", "RJ"] }
+
+### Cria ANALYST que cobre só MG
+POST {{baseUrl}}/admin/users
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "name": "Marcos Analista", "email": "marcos@desafio.com", "password": "Senha123",
+  "role": "ANALYST", "coverageUfs": ["MG"] }
+
+### ===== 2. CLIENT: cadastro e login =====
+
+# "role" é ignorado: o auto-cadastro sempre cria CLIENT
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{ "name": "Maria Cliente", "email": "maria@email.com", "password": "Senha123", "role": "ADMIN" }
+
+###
+# @name client
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "maria@email.com", "password": "Senha123" }
+
+### ===== 3. Wizard da solicitação =====
+
+# @name draft
+POST {{baseUrl}}/solicitations
+Authorization: Bearer {{client.response.body.accessToken}}
+
+### Submit de rascunho vazio → 422 com incompleteSteps [1,2,3] e errors[{step, field, message}]
+POST {{baseUrl}}/solicitations/{{draft.response.body.id}}/submit
+Authorization: Bearer {{client.response.body.accessToken}}
+
+### Etapa 2 antes da 1 → 422 STEP_NOT_AVAILABLE
+PUT {{baseUrl}}/solicitations/{{draft.response.body.id}}/steps/address
+Authorization: Bearer {{client.response.body.accessToken}}
+Content-Type: application/json
+
+{ "cep": "01001-000", "number": "12A" }
+
+### Etapa 1: dados básicos (title/description com trim)
+PUT {{baseUrl}}/solicitations/{{draft.response.body.id}}/steps/basic-data
+Authorization: Bearer {{client.response.body.accessToken}}
+Content-Type: application/json
+
+{ "serviceType": "INSTALLATION",
+  "title": "  Instalação de ar-condicionado  ",
+  "description": "Instalar split de 12000 BTUs no quarto do casal, com tubulação de 3 metros." }
+
+### Etapa 2: CEP inexistente → 422 CEP_NOT_FOUND (etapa não concluída)
+PUT {{baseUrl}}/solicitations/{{draft.response.body.id}}/steps/address
+Authorization: Bearer {{client.response.body.accessToken}}
+Content-Type: application/json
+
+{ "cep": "99999-999", "number": "12A" }
+
+### Etapa 2: CEP válido → rua, bairro, cidade e UF vêm do ViaCEP
+PUT {{baseUrl}}/solicitations/{{draft.response.body.id}}/steps/address
+Authorization: Bearer {{client.response.body.accessToken}}
+Content-Type: application/json
+
+{ "cep": "01001-000", "number": "12A", "complement": "Apto 31" }
+
+### Etapa 3 inválida: HIGH exige valor ≥ 100, data no passado, termos não aceitos → 400
+PUT {{baseUrl}}/solicitations/{{draft.response.body.id}}/steps/confirmation
+Authorization: Bearer {{client.response.body.accessToken}}
+Content-Type: application/json
+
+{ "priority": "HIGH", "preferredDate": "2020-01-01", "estimatedValue": 50, "termsAccepted": false }
+
+### Etapa 3 válida → currentStep 4 (pronta para submit)
+PUT {{baseUrl}}/solicitations/{{draft.response.body.id}}/steps/confirmation
+Authorization: Bearer {{client.response.body.accessToken}}
+Content-Type: application/json
+
+{ "priority": "HIGH", "preferredDate": "2030-01-15", "estimatedValue": 350.00, "termsAccepted": true }
+
+### Retomar o rascunho de onde parou
+GET {{baseUrl}}/solicitations/{{draft.response.body.id}}
+Authorization: Bearer {{client.response.body.accessToken}}
+
+### Submit → SUBMITTED
+POST {{baseUrl}}/solicitations/{{draft.response.body.id}}/submit
+Authorization: Bearer {{client.response.body.accessToken}}
+
+### Editar depois do submit → 409 INVALID_STATUS
+PUT {{baseUrl}}/solicitations/{{draft.response.body.id}}/steps/basic-data
+Authorization: Bearer {{client.response.body.accessToken}}
+Content-Type: application/json
+
+{ "serviceType": "INSPECTION", "title": "Outro título", "description": "Tentando editar depois do submit." }
+
+### Minhas solicitações
+GET {{baseUrl}}/solicitations?status=SUBMITTED&page=0&size=10
+Authorization: Bearer {{client.response.body.accessToken}}
+
+### ===== 4. ANALYST =====
+
+# @name ana
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "ana@desafio.com", "password": "Senha123" }
+
+###
+# @name marcos
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "marcos@desafio.com", "password": "Senha123" }
+
+### Analista de MG tenta abrir solicitação de SP → 403
+GET {{baseUrl}}/analyst/solicitations/{{draft.response.body.id}}
+Authorization: Bearer {{marcos.response.body.accessToken}}
+
+### Analista de SP abre
+GET {{baseUrl}}/analyst/solicitations/{{draft.response.body.id}}
+Authorization: Bearer {{ana.response.body.accessToken}}
+
+### Busca: texto sem acento e com erro de digitação também encontra ("instalacao")
+GET {{baseUrl}}/analyst/solicitations/search?q=instalacao&status=SUBMITTED
+Authorization: Bearer {{ana.response.body.accessToken}}
+
+### Busca: ANALYST pedindo UF fora do coverage → nenhum resultado (filtro forçado)
+GET {{baseUrl}}/analyst/solicitations/search?state=MG
+Authorization: Bearer {{ana.response.body.accessToken}}
+
+### Busca: analista de MG pedindo SP → nenhum resultado
+GET {{baseUrl}}/analyst/solicitations/search?state=SP
+Authorization: Bearer {{marcos.response.body.accessToken}}
+
+### Busca: filtros combinados, período e ordenação por prioridade
+GET {{baseUrl}}/analyst/solicitations/search?serviceType=INSTALLATION&priority=HIGH&dateFrom=2026-01-01&dateTo=2030-12-31&sort=priority,desc&page=0&size=10
+Authorization: Bearer {{ana.response.body.accessToken}}
+
+### Decidir antes de iniciar → 409
+POST {{baseUrl}}/analyst/solicitations/{{draft.response.body.id}}/decide
+Authorization: Bearer {{ana.response.body.accessToken}}
+Content-Type: application/json
+
+{ "decision": "APPROVE", "comment": "Documentação conferida, aprovado." }
+
+### Iniciar análise: SUBMITTED → IN_REVIEW
+POST {{baseUrl}}/analyst/solicitations/{{draft.response.body.id}}/start
+Authorization: Bearer {{ana.response.body.accessToken}}
+
+### Decidir: IN_REVIEW → APPROVED (comentário de 10 a 1000 caracteres)
+POST {{baseUrl}}/analyst/solicitations/{{draft.response.body.id}}/decide
+Authorization: Bearer {{ana.response.body.accessToken}}
+Content-Type: application/json
+
+{ "decision": "APPROVE", "comment": "Documentação conferida, aprovado." }
+
+### ===== 5. ADMIN: auditoria, índice e métricas =====
+
+### Trilha de auditoria da solicitação (sucessos e tentativas negadas)
+GET {{baseUrl}}/admin/audit-logs?resourceId={{draft.response.body.id}}
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Falhas recentes (403, 409, 422, login inválido...)
+GET {{baseUrl}}/admin/audit-logs?outcome=FAILURE&size=20
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Recriar o índice a partir do PostgreSQL
+POST {{baseUrl}}/admin/search/reindex
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Métricas (Prometheus): procure por solicitations_*, search_*, cep_lookups_*
+GET {{baseUrl}}/actuator/prometheus
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Health (público)
+GET {{baseUrl}}/actuator/health
