@@ -1,6 +1,7 @@
 package com.desafio.atendimento.common.exception;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 
@@ -35,5 +36,10 @@ public abstract class ApiException extends RuntimeException {
 
     public List<ApiFieldError> getErrors() {
         return errors;
+    }
+
+    /** Propriedades extras incluídas no ProblemDetail (ex.: {@code incompleteSteps}). */
+    public Map<String, Object> getProperties() {
+        return Map.of();
     }
 }
