@@ -1,0 +1,205 @@
+package com.desafio.atendimento;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.elasticsearch.ElasticsearchContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import com.desafio.atendimento.cep.CepAddress;
+import com.desafio.atendimento.cep.CepLookup;
+import com.desafio.atendimento.search.SolicitationDocument;
+import com.desafio.atendimento.user.domain.Uf;
+import com.fasterxml.jackson.databind.JsonNode;
+
+/**
+ * Teste de integração da jornada completa, de ponta a ponta via HTTP, com PostgreSQL e Elasticsearch
+ * reais (Testcontainers). Só o ViaCEP é substituído por um stub, para o teste não depender da internet.
+ * <p>
+ * Cobre: cadastro → login → 3 etapas → submit (com e sem pendências) → start → decide →
+ * busca com UF forçada → auditoria. Também checa dono (404) e coverage (403).
+ */
+@Testcontainers
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "app.security.jwt.secret=integration-test-secret-0123456789abcdef",
+        "app.bootstrap-admin.email=admin@it.com",
+        "app.bootstrap-admin.password=Admin12345" })
+class SolicitationJourneyIT {
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @Container
+    @ServiceConnection
+    static ElasticsearchContainer elasticsearch =
+            new ElasticsearchContainer("docker.elastic.co/elasticsearch/elasticsearch:8.18.2")
+                    .withEnv("xpack.security.enabled", "false")
+                    .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m");
+
+    /** Stub do ViaCEP: dois CEPs conhecidos (SP e MG); qualquer outro "não existe". */
+    @TestConfiguration
+    static class CepStub {
+
+        @Bean
+        @Primary
+        CepLookup stubCepLookup() {
+            return cep -> switch (cep) {
+                case "01001000" -> Optional.of(new CepAddress(cep, "Praça da Sé", "Sé", "São Paulo", Uf.SP));
+                case "30130010" -> Optional.of(new CepAddress(cep, "Praça Sete de Setembro", "Centro", "Belo Horizonte", Uf.MG));
+                default -> Optional.empty();
+            };
+        }
+    }
+
+    @Autowired
+    TestRestTemplate http;
+
+    @Autowired
+    ElasticsearchOperations elastic;
+
+    @Test
+    void jornadaCompletaDoClienteAoAnalistaComBuscaEAuditoria() {
+        String admin = login("admin@it.com", "Admin12345");
+        createAnalyst(admin, "ana.sp@it.com", List.of("SP"));
+        createAnalyst(admin, "marcos.mg@it.com", List.of("MG"));
+        String analystSp = login("ana.sp@it.com", "Senha123");
+        String analystMg = login("marcos.mg@it.com", "Senha123");
+
+        // cadastro: role enviada no corpo é ignorada (sempre CLIENT)
+        JsonNode registered = call(HttpMethod.POST, "/auth/register", Map.of(
+                "name", "Maria", "email", "maria@it.com", "password", "Senha123", "role", "ADMIN"), null, 201);
+        assertThat(registered.get("role").asText()).isEqualTo("CLIENT");
+        String client = login("maria@it.com", "Senha123");
+
+        // rascunho + submit sem nada preenchido → 422 apontando etapas e campos
+        String id = call(HttpMethod.POST, "/solicitations", null, client, 201).get("id").asText();
+        String base = "/solicitations/" + id;
+        JsonNode incomplete = call(HttpMethod.POST, base + "/submit", null, client, 422);
+        assertThat(incomplete.get("code").asText()).isEqualTo("SOLICITATION_INCOMPLETE");
+        assertThat(incomplete.get("incompleteSteps").toString()).isEqualTo("[1,2,3]");
+        assertThat(incomplete.get("errors").findValuesAsText("field")).contains("title", "cep", "termsAccepted");
+
+        // etapa 1 (com trim), etapa 2 (CEP inexistente → 422, depois válido), etapa 3
+        JsonNode step1 = call(HttpMethod.PUT, base + "/steps/basic-data", Map.of("serviceType", "INSTALLATION",
+                "title", "  Instalação de ar-condicionado  ",
+                "description", "Instalar split de 12000 BTUs no quarto do casal."), client, 200);
+        assertThat(step1.at("/basicData/title").asText()).isEqualTo("Instalação de ar-condicionado");
+        assertThat(step1.get("currentStep").asInt()).isEqualTo(2);
+
+        call(HttpMethod.PUT, base + "/steps/address", Map.of("cep", "00000-000", "number", "1"), client, 422);
+        JsonNode step2 = call(HttpMethod.PUT, base + "/steps/address",
+                Map.of("cep", "01001-000", "number", "12A"), client, 200);
+        assertThat(step2.at("/address/city").asText()).isEqualTo("São Paulo");
+        assertThat(step2.at("/address/state").asText()).isEqualTo("SP");
+
+        call(HttpMethod.PUT, base + "/steps/confirmation", Map.of("priority", "HIGH", "preferredDate", "2099-01-15",
+                "estimatedValue", 50, "termsAccepted", true), client, 400); // HIGH exige ≥ 100
+        JsonNode step3 = call(HttpMethod.PUT, base + "/steps/confirmation", Map.of("priority", "HIGH",
+                "preferredDate", "2099-01-15", "estimatedValue", 350.0, "termsAccepted", true), client, 200);
+        assertThat(step3.get("currentStep").asInt()).isEqualTo(4);
+
+        JsonNode submitted = call(HttpMethod.POST, base + "/submit", null, client, 200);
+        assertThat(submitted.get("status").asText()).isEqualTo("SUBMITTED");
+        call(HttpMethod.PUT, base + "/steps/basic-data", Map.of("serviceType", "INSPECTION", "title", "Outro",
+                "description", "Tentativa de edição após o submit."), client, 409);
+
+        // dono: outro cliente não enxerga a solicitação
+        call(HttpMethod.POST, "/auth/register", Map.of("name", "João", "email", "joao@it.com", "password", "Senha123"), null, 201);
+        call(HttpMethod.GET, base, null, login("joao@it.com", "Senha123"), 404);
+
+        // coverage: analista de MG não acessa solicitação de SP; cliente não acessa rota de analista
+        String analystPath = "/analyst/solicitations/" + id;
+        call(HttpMethod.GET, analystPath, null, analystMg, 403);
+        call(HttpMethod.POST, analystPath + "/start", null, analystMg, 403);
+        call(HttpMethod.GET, analystPath, null, client, 403);
+
+        // busca: indexada no submit; UF forçada ao coverage
+        refreshIndex();
+        assertThat(searchIds(analystSp, "q=instalacao")).contains(id);               // sem acento
+        assertThat(searchIds(analystSp, "state=MG")).isEmpty();                      // pede UF fora do coverage
+        assertThat(searchIds(analystMg, "q=instalacao")).doesNotContain(id);         // UF forçada a MG
+        assertThat(searchIds(analystMg, "state=SP")).isEmpty();                      // não fura o filtro
+        assertThat(searchIds(admin, "state=SP&priority=HIGH")).contains(id);         // ADMIN vê todas
+
+        // fluxo do analista: decide antes do start → 409; start → decide
+        Map<String, String> approve = Map.of("decision", "APPROVE", "comment", "Documentação conferida, aprovado.");
+        call(HttpMethod.POST, analystPath + "/decide", approve, analystSp, 409);
+        assertThat(call(HttpMethod.POST, analystPath + "/start", null, analystSp, 200).get("status").asText())
+                .isEqualTo("IN_REVIEW");
+        call(HttpMethod.POST, analystPath + "/decide", Map.of("decision", "APPROVE", "comment", "curto"), analystSp, 400);
+        JsonNode decided = call(HttpMethod.POST, analystPath + "/decide", approve, analystSp, 200);
+        assertThat(decided.get("status").asText()).isEqualTo("APPROVED");
+
+        // o cliente vê o resultado; o índice reflete a decisão
+        assertThat(call(HttpMethod.GET, base, null, client, 200).at("/review/comment").asText())
+                .isEqualTo("Documentação conferida, aprovado.");
+        refreshIndex();
+        assertThat(searchIds(analystSp, "status=APPROVED")).contains(id);
+
+        // auditoria: tentativas negadas e sucessos registrados para o recurso
+        JsonNode audit = call(HttpMethod.GET, "/admin/audit-logs?resourceId=" + id + "&size=50", null, admin, 200);
+        List<String> entries = audit.get("items").findValuesAsText("action").stream().toList();
+        List<String> outcomes = audit.get("items").findValuesAsText("outcome");
+        assertThat(entries).contains("SOLICITATION_CREATE", "SOLICITATION_SUBMIT", "SOLICITATION_START_REVIEW",
+                "SOLICITATION_DECIDE");
+        assertThat(outcomes).contains("SUCCESS", "FAILURE");
+        assertThat(audit.get("items").findValuesAsText("errorCode"))
+                .contains("SOLICITATION_INCOMPLETE", "FORBIDDEN", "INVALID_STATUS");
+    }
+
+    // ------------------------------------------------------------------ helpers HTTP
+
+    private JsonNode call(HttpMethod method, String path, Object body, String token, int expectedStatus) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        if (token != null) {
+            headers.setBearerAuth(token);
+        }
+        ResponseEntity<JsonNode> response = http.exchange(path, method, new HttpEntity<>(body, headers), JsonNode.class);
+        assertThat(response.getStatusCode().value())
+                .as("%s %s → %s", method, path, response.getBody())
+                .isEqualTo(expectedStatus);
+        return response.getBody();
+    }
+
+    private String login(String email, String password) {
+        return call(HttpMethod.POST, "/auth/login", Map.of("email", email, "password", password), null, 200)
+                .get("accessToken").asText();
+    }
+
+    private void createAnalyst(String adminToken, String email, List<String> ufs) {
+        call(HttpMethod.POST, "/admin/users", Map.of("name", "Analista " + UUID.randomUUID().toString().substring(0, 4),
+                "email", email, "password", "Senha123", "role", "ANALYST", "coverageUfs", ufs), adminToken, 201);
+    }
+
+    private List<String> searchIds(String token, String query) {
+        JsonNode page = call(HttpMethod.GET, "/analyst/solicitations/search?" + query, null, token, 200);
+        return page.get("items").findValuesAsText("id");
+    }
+
+    /** O Elasticsearch é near-real-time (~1s); o refresh torna o teste determinístico. */
+    private void refreshIndex() {
+        elastic.indexOps(SolicitationDocument.class).refresh();
+    }
+}
