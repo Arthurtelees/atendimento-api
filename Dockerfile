@@ -1,4 +1,3 @@
-# ---- build ----
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 # Camada de dependências separada: só é refeita quando o pom muda
@@ -7,7 +6,6 @@ RUN mvn -q -B dependency:go-offline
 COPY src ./src
 RUN mvn -q -B package -DskipTests
 
-# ---- runtime ----
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app

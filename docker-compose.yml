@@ -21,7 +21,7 @@ services:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.18.2
     environment:
       discovery.type: single-node
-      xpack.security.enabled: "false"   # ambiente local; em produção, habilitar TLS + auth
+      xpack.security.enabled: "false"
       ES_JAVA_OPTS: "-Xms512m -Xmx512m"
       # o índice só nasce com o mapping da aplicação; nunca por escrita implícita
       action.auto_create_index: "-solicitations*,+*"
@@ -49,7 +49,7 @@ services:
       DB_USER: app
       DB_PASSWORD: app
       ES_URIS: http://elasticsearch:9200
-      # Valores de DESENVOLVIMENTO. Em produção, injetar via secret manager.
+      # valores de desenvolvimento; em produção viriam de um secret manager
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-troque-em-producao-0123456789abcdef}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@desafio.com}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-Admin@12345}

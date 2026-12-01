@@ -1,8 +1,6 @@
-###############################################################################
-# Jornada completa da API — extensão "REST Client" (VS Code)
-# Execute os blocos em ordem ("Send Request"): tokens e ids são capturados
-# das respostas anteriores. Pré-requisito: docker compose up --build
-###############################################################################
+# Jornada completa da API para a extensão REST Client (VS Code).
+# Rode os blocos em ordem: tokens e ids são capturados das respostas anteriores.
+# Pré-requisito: docker compose up --build
 
 @baseUrl = http://localhost:8080
 
