@@ -11,6 +11,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.desafio.atendimento.audit.Audit;
+import com.desafio.atendimento.audit.AuditAction;
 import com.desafio.atendimento.cep.CepAddress;
 import com.desafio.atendimento.cep.CepLookup;
 import com.desafio.atendimento.common.exception.ApiFieldError;
@@ -51,6 +53,7 @@ public class ClientSolicitationService {
     }
 
     @Transactional
+    @Audit(action = AuditAction.SOLICITATION_CREATE, resourceId = "#result?.id")
     public Solicitation createDraft(UUID clientId) {
         return changed(solicitations.save(Solicitation.newDraft(clientId, clock.instant())));
     }
@@ -109,6 +112,7 @@ public class ClientSolicitationService {
     }
 
     @Transactional
+    @Audit(action = AuditAction.SOLICITATION_SUBMIT, resourceId = "#id")
     public Solicitation submit(UUID clientId, UUID id) {
         Solicitation s = findOwned(clientId, id);
         if (s.getStatus() == SolicitationStatus.DRAFT) {

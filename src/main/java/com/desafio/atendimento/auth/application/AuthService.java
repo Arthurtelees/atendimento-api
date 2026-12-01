@@ -7,6 +7,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.desafio.atendimento.audit.Audit;
+import com.desafio.atendimento.audit.AuditAction;
 import com.desafio.atendimento.auth.api.AuthDtos.LoginRequest;
 import com.desafio.atendimento.auth.api.AuthDtos.RegisterRequest;
 import com.desafio.atendimento.auth.api.AuthDtos.TokenResponse;
@@ -36,6 +38,7 @@ public class AuthService {
 
     /** Auto-cadastro: sempre cria CLIENT, independentemente do que vier no corpo. */
     @Transactional
+    @Audit(action = AuditAction.AUTH_REGISTER, resourceId = "#result?.id")
     public User register(RegisterRequest request) {
         if (users.existsByEmail(User.normalizeEmail(request.email()))) {
             throw new ConflictException("EMAIL_ALREADY_REGISTERED", "E-mail já cadastrado.");
@@ -45,6 +48,7 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
+    @Audit(action = AuditAction.AUTH_LOGIN, resourceId = "#result?.userId()", details = "#request.email()")
     public TokenResponse login(LoginRequest request) {
         User user = users.findByEmail(User.normalizeEmail(request.email())).orElse(null);
         String hash = user != null ? user.getPasswordHash() : dummyHash;

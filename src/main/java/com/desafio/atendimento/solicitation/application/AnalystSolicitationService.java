@@ -7,6 +7,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.desafio.atendimento.audit.Audit;
+import com.desafio.atendimento.audit.AuditAction;
 import com.desafio.atendimento.common.exception.NotFoundException;
 import com.desafio.atendimento.solicitation.domain.Decision;
 import com.desafio.atendimento.solicitation.domain.Solicitation;
@@ -41,6 +43,7 @@ public class AnalystSolicitationService {
 
     /** SUBMITTED → IN_REVIEW. Dois analistas ao mesmo tempo: o segundo recebe 409 (lock otimista). */
     @Transactional
+    @Audit(action = AuditAction.SOLICITATION_START_REVIEW, resourceId = "#id")
     public Solicitation startReview(UUID reviewerId, UUID id) {
         Solicitation s = loadAccessible(reviewerId, id);
         s.startReview(reviewerId, clock.instant());
@@ -50,6 +53,7 @@ public class AnalystSolicitationService {
 
     /** IN_REVIEW → APPROVED/REJECTED, com comentário obrigatório. */
     @Transactional
+    @Audit(action = AuditAction.SOLICITATION_DECIDE, resourceId = "#id", details = "#decision")
     public Solicitation decide(UUID reviewerId, UUID id, Decision decision, String comment) {
         Solicitation s = loadAccessible(reviewerId, id);
         s.decide(decision, comment, reviewerId, clock.instant());

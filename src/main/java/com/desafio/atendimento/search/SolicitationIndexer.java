@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import com.desafio.atendimento.audit.Audit;
+import com.desafio.atendimento.audit.AuditAction;
 import com.desafio.atendimento.solicitation.domain.Solicitation;
 import com.desafio.atendimento.solicitation.domain.SolicitationChangedEvent;
 import com.desafio.atendimento.solicitation.domain.SolicitationRepository;
@@ -58,6 +60,7 @@ public class SolicitationIndexer {
      * Em produção, o ideal seria indexar num índice novo e trocar um alias, sem janela vazia.
      */
     @Transactional(readOnly = true)
+    @Audit(action = AuditAction.SEARCH_REINDEX, details = "'indexed=' + #result")
     public long reindexAll() {
         IndexOperations indexOps = operations.indexOps(SolicitationDocument.class);
         indexOps.delete();

@@ -11,6 +11,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.desafio.atendimento.audit.Audit;
+import com.desafio.atendimento.audit.AuditAction;
 import com.desafio.atendimento.common.exception.ApiFieldError;
 import com.desafio.atendimento.common.exception.BusinessRuleException;
 import com.desafio.atendimento.common.exception.ConflictException;
@@ -36,6 +38,7 @@ public class UserAdminService {
     }
 
     @Transactional
+    @Audit(action = AuditAction.USER_CREATE, resourceId = "#result?.id", details = "#request.role()")
     public User create(CreateUserRequest request) {
         if (request.role() == Role.CLIENT) {
             throw new BusinessRuleException("INVALID_ROLE", "CLIENT se cadastra via /auth/register.",
@@ -52,6 +55,7 @@ public class UserAdminService {
     }
 
     @Transactional
+    @Audit(action = AuditAction.USER_COVERAGE_UPDATE, resourceId = "#userId", details = "#ufs")
     public User updateCoverage(UUID userId, Set<Uf> ufs) {
         User user = users.findById(userId).orElseThrow(() -> new NotFoundException("Usuário", userId));
         if (user.getRole() != Role.ANALYST) {
