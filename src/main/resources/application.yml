@@ -43,6 +43,9 @@ app:
     read-timeout: 3s
 
 management:
+  metrics:
+    tags:
+      application: ${spring.application.name}   # facilita filtrar no Prometheus/Grafana
   endpoints:
     web:
       exposure:

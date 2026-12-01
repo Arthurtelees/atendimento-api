@@ -21,6 +21,8 @@ import com.desafio.atendimento.solicitation.domain.SolicitationStatus;
 import com.desafio.atendimento.user.domain.Uf;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -45,6 +47,9 @@ public class SolicitationSearchController {
     @GetMapping("/search")
     @Operation(summary = "Busca no Elasticsearch com filtros e paginação",
             description = "Para ANALYST, o filtro de UF é sempre limitado ao coverage, mesmo que outro state seja enviado.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Página de resultados (items, page, size, total)"),
+            @ApiResponse(responseCode = "503", description = "Elasticsearch indisponível") })
     public PageResponse<SolicitationSummary> search(
             @Parameter(description = "Texto livre em título, descrição e endereço (tolera erros de digitação)")
             @RequestParam(required = false) @Size(max = 200, message = "deve ter no máximo 200 caracteres") String q,

@@ -25,6 +25,9 @@ import com.desafio.atendimento.solicitation.application.ReviewerAccessPolicy.Sta
 import com.desafio.atendimento.solicitation.domain.SolicitationStatus;
 import com.desafio.atendimento.user.domain.User;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+
 import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.Operator;
@@ -46,10 +49,13 @@ public class SolicitationSearchService {
 
     private final ElasticsearchOperations operations;
     private final ReviewerAccessPolicy accessPolicy;
+    private final MeterRegistry registry;
 
-    public SolicitationSearchService(ElasticsearchOperations operations, ReviewerAccessPolicy accessPolicy) {
+    public SolicitationSearchService(ElasticsearchOperations operations, ReviewerAccessPolicy accessPolicy,
+            MeterRegistry registry) {
         this.operations = operations;
         this.accessPolicy = accessPolicy;
+        this.registry = registry;
     }
 
     @Transactional(readOnly = true) // só para carregar o avaliador (coverage) do banco
@@ -69,13 +75,24 @@ public class SolicitationSearchService {
                 .withPageable(PageRequest.of(page, size))
                 .withTrackTotalHits(true) // total exato mesmo acima de 10 mil
                 .build();
+        Timer.Sample sample = Timer.start(registry);
+        String outcome = "success";
         try {
             SearchHits<SolicitationDocument> hits = operations.search(query, SolicitationDocument.class);
             List<SolicitationSummary> items = hits.getSearchHits().stream()
                     .map(SearchHit::getContent).map(SolicitationSummary::from).toList();
             return PageResponse.of(items, page, size, hits.getTotalHits());
         } catch (DataAccessResourceFailureException e) {
+            outcome = "unavailable";
             throw new ServiceUnavailableException("SEARCH_UNAVAILABLE", "Serviço de busca indisponível no momento.");
+        } finally {
+            sample.stop(Timer.builder("search.queries")
+                    .description("Latência das buscas no Elasticsearch")
+                    .tag("role", reviewer.getRole().name())
+                    .tag("full_text", String.valueOf(hasQ))
+                    .tag("outcome", outcome)
+                    .publishPercentiles(0.5, 0.95, 0.99)
+                    .register(registry));
         }
     }
 

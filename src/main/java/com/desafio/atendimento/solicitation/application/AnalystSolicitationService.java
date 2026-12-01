@@ -13,6 +13,7 @@ import com.desafio.atendimento.common.exception.NotFoundException;
 import com.desafio.atendimento.solicitation.domain.Decision;
 import com.desafio.atendimento.solicitation.domain.Solicitation;
 import com.desafio.atendimento.solicitation.domain.SolicitationChangedEvent;
+import com.desafio.atendimento.solicitation.domain.SolicitationChangedEvent.ChangeType;
 import com.desafio.atendimento.solicitation.domain.SolicitationRepository;
 import com.desafio.atendimento.user.domain.User;
 
@@ -47,7 +48,7 @@ public class AnalystSolicitationService {
     public Solicitation startReview(UUID reviewerId, UUID id) {
         Solicitation s = loadAccessible(reviewerId, id);
         s.startReview(reviewerId, clock.instant());
-        events.publishEvent(new SolicitationChangedEvent(s));
+        events.publishEvent(new SolicitationChangedEvent(s, ChangeType.REVIEW_STARTED));
         return s;
     }
 
@@ -57,7 +58,7 @@ public class AnalystSolicitationService {
     public Solicitation decide(UUID reviewerId, UUID id, Decision decision, String comment) {
         Solicitation s = loadAccessible(reviewerId, id);
         s.decide(decision, comment, reviewerId, clock.instant());
-        events.publishEvent(new SolicitationChangedEvent(s));
+        events.publishEvent(new SolicitationChangedEvent(s, ChangeType.DECIDED));
         return s;
     }
 

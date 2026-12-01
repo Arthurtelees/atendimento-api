@@ -24,6 +24,7 @@ import com.desafio.atendimento.solicitation.api.ConfirmationRequest;
 import com.desafio.atendimento.solicitation.domain.Address;
 import com.desafio.atendimento.solicitation.domain.Solicitation;
 import com.desafio.atendimento.solicitation.domain.SolicitationChangedEvent;
+import com.desafio.atendimento.solicitation.domain.SolicitationChangedEvent.ChangeType;
 import com.desafio.atendimento.solicitation.domain.SolicitationRepository;
 import com.desafio.atendimento.solicitation.domain.SolicitationStatus;
 import com.desafio.atendimento.solicitation.domain.WizardStep;
@@ -55,7 +56,7 @@ public class ClientSolicitationService {
     @Transactional
     @Audit(action = AuditAction.SOLICITATION_CREATE, resourceId = "#result?.id")
     public Solicitation createDraft(UUID clientId) {
-        return changed(solicitations.save(Solicitation.newDraft(clientId, clock.instant())));
+        return changed(solicitations.save(Solicitation.newDraft(clientId, clock.instant())), ChangeType.CREATED);
     }
 
     @Transactional
@@ -64,7 +65,7 @@ public class ClientSolicitationService {
         s.beginStep(WizardStep.BASIC_DATA);
         validator.validateStep(WizardStep.BASIC_DATA, request);
         s.saveBasicData(request.serviceType(), request.title(), request.description(), clock.instant());
-        return changed(s);
+        return changed(s, ChangeType.STEP_SAVED);
     }
 
     /**
@@ -98,7 +99,7 @@ public class ClientSolicitationService {
         Address address = new Address(found.cep(), street, neighborhood, found.city(), found.state(),
                 request.number(), request.complement());
         s.saveAddress(address, clock.instant());
-        return changed(s);
+        return changed(s, ChangeType.STEP_SAVED);
     }
 
     @Transactional
@@ -108,7 +109,7 @@ public class ClientSolicitationService {
         validator.validateStep(WizardStep.CONFIRMATION, request);
         s.saveConfirmation(request.priority(), request.preferredDate(), request.estimatedValue(),
                 request.termsAccepted(), clock.instant());
-        return changed(s);
+        return changed(s, ChangeType.STEP_SAVED);
     }
 
     @Transactional
@@ -119,7 +120,7 @@ public class ClientSolicitationService {
             validator.validateForSubmit(s);
         }
         s.submit(clock.instant()); // garante a transição (status != DRAFT → 409)
-        return changed(s);
+        return changed(s, ChangeType.SUBMITTED);
     }
 
     @Transactional(readOnly = true)
@@ -140,8 +141,8 @@ public class ClientSolicitationService {
     }
 
     /** Publica a mudança; a indexação só acontece se a transação for commitada. */
-    private Solicitation changed(Solicitation s) {
-        events.publishEvent(new SolicitationChangedEvent(s));
+    private Solicitation changed(Solicitation s, ChangeType type) {
+        events.publishEvent(new SolicitationChangedEvent(s, type));
         return s;
     }
 

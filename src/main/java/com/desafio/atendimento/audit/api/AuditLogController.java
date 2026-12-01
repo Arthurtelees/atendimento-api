@@ -3,6 +3,7 @@ package com.desafio.atendimento.audit.api;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -44,7 +45,7 @@ public class AuditLogController {
             @RequestParam(required = false) String resourceId,
             @RequestParam(required = false) UUID actorId,
             @RequestParam(required = false) AuditLog.Outcome outcome,
-            @PageableDefault(size = 50, sort = "occurredAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @ParameterObject @PageableDefault(size = 50, sort = "occurredAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return PageResponse.from(
                 repository.findAll(AuditLogRepository.filter(action, resourceId, actorId, outcome), pageable),
                 AuditLogResponse::from);

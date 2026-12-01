@@ -3,6 +3,7 @@ package com.desafio.atendimento.user.api;
 import java.net.URI;
 import java.util.UUID;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -22,6 +23,8 @@ import com.desafio.atendimento.user.application.UserAdminService;
 import com.desafio.atendimento.user.domain.Role;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -40,6 +43,10 @@ public class AdminUserController {
 
     @PostMapping
     @Operation(summary = "Cria usuário interno (ANALYST/ADMIN)")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Usuário criado"),
+            @ApiResponse(responseCode = "409", description = "E-mail já cadastrado"),
+            @ApiResponse(responseCode = "422", description = "Role CLIENT ou ANALYST sem coverage") })
     public ResponseEntity<UserResponse> create(@Valid @RequestBody CreateUserRequest request) {
         UserResponse body = UserResponse.from(service.create(request));
         return ResponseEntity.created(URI.create("/admin/users/" + body.id())).body(body);
@@ -47,6 +54,9 @@ public class AdminUserController {
 
     @PutMapping("/{id}/coverage")
     @Operation(summary = "Define as UFs atendidas por um ANALYST")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Coverage atualizado (vale imediatamente, sem novo login)"),
+            @ApiResponse(responseCode = "422", description = "Usuário não é ANALYST") })
     public UserResponse updateCoverage(@PathVariable UUID id, @Valid @RequestBody UpdateCoverageRequest request) {
         return UserResponse.from(service.updateCoverage(id, request.coverageUfs()));
     }
@@ -54,7 +64,7 @@ public class AdminUserController {
     @GetMapping
     @Operation(summary = "Lista usuários (filtro opcional por role)")
     public PageResponse<UserResponse> list(@RequestParam(required = false) Role role,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return PageResponse.from(service.list(role, pageable), UserResponse::from);
     }
 }

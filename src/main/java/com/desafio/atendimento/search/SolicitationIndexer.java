@@ -20,6 +20,9 @@ import com.desafio.atendimento.solicitation.domain.Solicitation;
 import com.desafio.atendimento.solicitation.domain.SolicitationChangedEvent;
 import com.desafio.atendimento.solicitation.domain.SolicitationRepository;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+
 /**
  * Mantém o índice em sincronia com o PostgreSQL (fonte da verdade).
  * <p>
@@ -36,12 +39,17 @@ public class SolicitationIndexer {
     private final SolicitationSearchRepository index;
     private final SolicitationRepository solicitations;
     private final ElasticsearchOperations operations;
+    /** Alerta sugerido: increase(search_index_failures_total[5m]) > 0 → índice dessincronizado, rodar reindex. */
+    private final Counter indexFailures;
 
     public SolicitationIndexer(SolicitationSearchRepository index, SolicitationRepository solicitations,
-            ElasticsearchOperations operations) {
+            ElasticsearchOperations operations, MeterRegistry registry) {
         this.index = index;
         this.solicitations = solicitations;
         this.operations = operations;
+        this.indexFailures = Counter.builder("search.index.failures")
+                .description("Falhas ao indexar solicitações no Elasticsearch")
+                .register(registry);
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -50,6 +58,7 @@ public class SolicitationIndexer {
         try {
             index.save(SolicitationDocument.from(s));
         } catch (RuntimeException e) {
+            indexFailures.increment();
             log.error("Falha ao indexar a solicitação {} (corrigível via POST /admin/search/reindex): {}",
                     s.getId(), e.toString());
         }

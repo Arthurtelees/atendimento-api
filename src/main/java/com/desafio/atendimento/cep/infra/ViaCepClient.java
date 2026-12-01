@@ -15,6 +15,9 @@ import com.desafio.atendimento.cep.CepLookup;
 import com.desafio.atendimento.cep.CepServiceUnavailableException;
 import com.desafio.atendimento.user.domain.Uf;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+
 /**
  * Adaptador do ViaCEP. Timeouts curtos: o usuário está esperando a resposta do wizard,
  * então é melhor falhar rápido (503) do que prender a thread.
@@ -25,16 +28,34 @@ public class ViaCepClient implements CepLookup {
     private static final Logger log = LoggerFactory.getLogger(ViaCepClient.class);
 
     private final RestClient client;
+    private final MeterRegistry registry;
 
-    public ViaCepClient(RestClient.Builder builder, ViaCepProperties properties) {
+    public ViaCepClient(RestClient.Builder builder, ViaCepProperties properties, MeterRegistry registry) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(properties.connectTimeout());
         factory.setReadTimeout(properties.readTimeout());
         this.client = builder.baseUrl(properties.baseUrl()).requestFactory(factory).build();
+        this.registry = registry;
     }
 
+    /** Métrica {@code cep_lookups_seconds{outcome=found|not_found|unavailable}}: saúde da dependência externa. */
     @Override
     public Optional<CepAddress> lookup(String cep) {
+        Timer.Sample sample = Timer.start(registry);
+        String outcome = "unavailable";
+        try {
+            Optional<CepAddress> result = doLookup(cep);
+            outcome = result.isPresent() ? "found" : "not_found";
+            return result;
+        } finally {
+            sample.stop(Timer.builder("cep.lookups")
+                    .description("Consultas ao ViaCEP")
+                    .tag("outcome", outcome)
+                    .register(registry));
+        }
+    }
+
+    private Optional<CepAddress> doLookup(String cep) {
         try {
             ViaCepResponse body = client.get().uri("/{cep}/json/", cep).retrieve().body(ViaCepResponse.class);
             if (body == null || body.notFound()) {
