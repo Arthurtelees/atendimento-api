@@ -9,7 +9,7 @@ Validation, Spring AOP, Micrometer e springdoc-openapi. Testes com JUnit 5, Mock
 
 ## Como rodar
 
-Requer apenas Docker.
+Requer apenas Docker. Rodar os testes ou a aplicação fora do Docker requer também o JDK 21.
 
 ```bash
 docker compose up --build
@@ -89,7 +89,7 @@ traz `items`, `page`, `size`, `total` e `totalPages`.
 ```
 com.atendimento
 ├── controller    endpoints REST
-├── dto           requests e responses (records)
+├── dto           requests e responses (records) e suas validações
 ├── service       regras de negócio e casos de uso
 ├── domain        entidades JPA e enums
 ├── repository    Spring Data JPA
@@ -98,7 +98,7 @@ com.atendimento
 ├── client        integração com o ViaCEP
 ├── security      JWT e configuração do Spring Security
 ├── exception     exceções e handler global
-├── validation    validações customizadas
+├── validation    validações reutilizáveis (senha forte, trim)
 └── config        configurações gerais e criação do admin inicial
 ```
 
@@ -127,8 +127,9 @@ usuário: a cada requisição a role vem do banco, e um usuário desativado perd
 sem esperar o token expirar. O coverage também é lido do banco a cada operação. Rascunhos não entram no fluxo
 de avaliação; o admin os consulta pelos endpoints de leitura em `/admin/solicitations`.
 
-**Erros.** Todos seguem a RFC 7807 (`application/problem+json`), inclusive 401 e 403 gerados pelo Spring
-Security, com um `code` estável e a lista `errors` com `step`, `field` e `message`:
+**Erros.** Todos seguem a RFC 7807 (`application/problem+json`), inclusive os 401 e 403 do Spring Security e
+os erros padrão do Spring, como 405 e 415, com um `code` estável e a lista `errors` com `step`, `field` e
+`message`. Exemplo real de submit com as etapas 2 e 3 pendentes:
 
 ```json
 {
@@ -138,7 +139,11 @@ Security, com um `code` estável e a lista `errors` com `step`, `field` e `messa
   "incompleteSteps": [2, 3],
   "errors": [
     { "step": 2, "field": "cep", "message": "é obrigatório" },
-    { "step": 3, "field": "estimatedValue", "message": "deve ser maior ou igual a 100 quando a prioridade é HIGH" }
+    { "step": 2, "field": "number", "message": "é obrigatório" },
+    { "step": 3, "field": "estimatedValue", "message": "é obrigatório" },
+    { "step": 3, "field": "preferredDate", "message": "é obrigatória" },
+    { "step": 3, "field": "priority", "message": "é obrigatória" },
+    { "step": 3, "field": "termsAccepted", "message": "os termos devem ser aceitos" }
   ]
 }
 ```
