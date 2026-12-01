@@ -143,6 +143,20 @@ class SolicitationJourneyIT {
         assertThat(searchIds(admin, "q=rascunho")).isEmpty();
         assertThat(searchIds(admin, "status=DRAFT")).isEmpty();
 
+        // admin lê qualquer solicitação, inclusive rascunhos, sem passar pelo fluxo de avaliação
+        String adminPath = "/admin/solicitations";
+        assertThat(call(HttpMethod.GET, adminPath + "/" + draftId, null, admin, 200).get("status").asText())
+                .isEqualTo("DRAFT");
+        call(HttpMethod.GET, "/analyst/solicitations/" + draftId, null, admin, 404);
+        call(HttpMethod.GET, adminPath + "/" + draftId, null, analystSp, 403);
+        call(HttpMethod.GET, adminPath + "/" + draftId, null, client, 403);
+        call(HttpMethod.GET, adminPath + "/" + UUID.randomUUID(), null, admin, 404);
+        String clientId = registered.get("id").asText();
+        JsonNode drafts = call(HttpMethod.GET, adminPath + "?status=DRAFT&clientId=" + clientId, null, admin, 200);
+        assertThat(drafts.get("items").findValuesAsText("id")).containsExactly(draftId);
+        assertThat(call(HttpMethod.GET, adminPath + "?state=SP", null, admin, 200).get("items")
+                .findValuesAsText("id")).containsExactly(id);
+
         // análise
         Map<String, String> approve = Map.of("decision", "APPROVE", "comment", "Documentação conferida, aprovado.");
         call(HttpMethod.POST, analystPath + "/decide", approve, analystSp, 409);

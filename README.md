@@ -2,7 +2,7 @@
 
 API REST (backend only) para um sistema de solicitações de atendimento: o **cliente** cria a solicitação
 em um wizard de 3 etapas com rascunho, o **analista** avalia somente as solicitações das UFs que cobre,
-e o **admin** gerencia usuários internos. Inclui busca no Elasticsearch, auditoria via AOP e métricas.
+e o **admin** gerencia usuários internos, avalia em qualquer UF e consulta todas as solicitações. Inclui busca no Elasticsearch, auditoria via AOP e métricas.
 
 **Stack:** Java 21 · Spring Boot 3.5 · PostgreSQL 16 + Flyway · Elasticsearch 8 · Spring Security
 (JWT HS256, resource server nativo) · Bean Validation · Spring AOP · Micrometer/Prometheus ·
@@ -68,6 +68,7 @@ export BOOTSTRAP_ADMIN_EMAIL=admin@desafio.com BOOTSTRAP_ADMIN_PASSWORD=Admin@12
 | `POST /admin/users` | ADMIN | cria ANALYST (exige ≥ 1 UF) ou ADMIN |
 | `PUT /admin/users/{id}/coverage` | ADMIN | redefine as UFs de um analista; vale na hora |
 | `GET /admin/users`, `GET /admin/users/{id}` | ADMIN | lista paginada (filtro por role) e detalhe |
+| `GET /admin/solicitations`, `GET /admin/solicitations/{id}` | ADMIN | leitura de qualquer solicitação, inclusive rascunhos (filtros `status`, `clientId`, `state`) |
 | `POST /solicitations` | CLIENT | cria rascunho (DRAFT, `currentStep` 1) |
 | `PUT /solicitations/{id}/steps/basic-data` | CLIENT dono | etapa 1 |
 | `PUT /solicitations/{id}/steps/address` | CLIENT dono | etapa 2 (consulta o ViaCEP) |
@@ -172,11 +173,13 @@ cadeia de filtros do Spring Security:
      coverage retorna lista vazia, nunca "sem filtro".
    - **O coverage não vai no JWT:** é lido do banco a cada operação, então remover uma UF ou desativar
      um usuário vale na hora, sem esperar o token expirar.
-   - Rascunhos são privados do cliente: não aparecem para analista nem para admin. Na busca, a exclusão
+   - Rascunhos não entram no fluxo de avaliação: não aparecem para o analista nem na busca. Na busca, a exclusão
      é uma allow-list de status (`SUBMITTED`, `IN_REVIEW`, `APPROVED`, `REJECTED`), e não um "exceto
      DRAFT": se o mapping do índice estiver errado, a busca falha fechada em vez de expor rascunhos.
    - As rotas `/solicitations/**` são exclusivas do CLIENT dono. O ADMIN atua como avaliador (todas as
-     UFs) e na gestão de usuários, mas não opera o wizard em nome do cliente.
+     UFs), na gestão de usuários e tem **leitura** de todas as solicitações, inclusive rascunhos, em
+     `/admin/solicitations`. Ele não altera o rascunho em nome do cliente: as escritas seguem pelos fluxos do
+     cliente e do analista, onde estão as regras.
 
 Outros cuidados: BCrypt; senha de 8 a 72 caracteres (o BCrypt ignora o que passa de 72 bytes); login
 com **tempo constante**, que não revela se o e-mail existe; JWT validado por assinatura, expiração e

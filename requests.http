@@ -173,7 +173,15 @@ Content-Type: application/json
 
 { "decision": "APPROVE", "comment": "Documentação conferida, aprovado." }
 
-### ===== 5. ADMIN: auditoria, índice e métricas =====
+### ===== 5. ADMIN: leitura, auditoria, índice e métricas =====
+
+### Lê qualquer solicitação, inclusive rascunhos
+GET {{baseUrl}}/admin/solicitations/{{draft.response.body.id}}
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Lista todas as solicitações (filtros opcionais: status, clientId, state)
+GET {{baseUrl}}/admin/solicitations?state=SP
+Authorization: Bearer {{admin.response.body.accessToken}}
 
 ### Trilha de auditoria da solicitação (sucessos e tentativas negadas)
 GET {{baseUrl}}/admin/audit-logs?resourceId={{draft.response.body.id}}
