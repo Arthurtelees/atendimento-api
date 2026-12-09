@@ -30,7 +30,7 @@ Content-Type: application/json
 
 ### ===== 2. CLIENT: cadastro e login =====
 
-# "role" é ignorado: o auto-cadastro sempre cria CLIENT
+# "role" é ignorado: o auto-cadastro sempre cria CLIENT ao inves de admin
 POST {{baseUrl}}/auth/register
 Content-Type: application/json
 
@@ -155,7 +155,7 @@ Authorization: Bearer {{marcos.response.body.accessToken}}
 GET {{baseUrl}}/analyst/solicitations/search?serviceType=INSTALLATION&priority=HIGH&dateFrom=2026-01-01&dateTo=2030-12-31&sort=priority,desc&page=0&size=10
 Authorization: Bearer {{ana.response.body.accessToken}}
 
-### Decidir antes de iniciar → 409
+### Decidir sem antes colocar in_review → 409
 POST {{baseUrl}}/analyst/solicitations/{{draft.response.body.id}}/decide
 Authorization: Bearer {{ana.response.body.accessToken}}
 Content-Type: application/json
